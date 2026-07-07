@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { io, Socket } from "socket.io-client";
 import clsx from "clsx";
 
-export default function ProjectorPage() {
+function ProjectorContent() {
   const searchParams = useSearchParams();
   const room = searchParams.get("room") || "default";
   
@@ -141,5 +141,13 @@ export default function ProjectorPage() {
         })}
       </section>
     </main>
+  );
+}
+
+export default function ProjectorPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center font-anton text-6xl bg-background">LOADING...</div>}>
+      <ProjectorContent />
+    </Suspense>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { io, Socket } from "socket.io-client";
 import { CheckCircle2, ChevronRight, Send, User } from "lucide-react";
 
-export default function PlayerPage() {
+function PlayerContent() {
   const searchParams = useSearchParams();
   const room = searchParams.get("room") || "default";
   const name = searchParams.get("name") || "Player";
@@ -145,5 +145,17 @@ export default function PlayerPage() {
         )}
       </div>
     </main>
+  );
+}
+
+export default function PlayerPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex-1 flex items-center justify-center font-anton text-4xl">
+        LOADING...
+      </div>
+    }>
+      <PlayerContent />
+    </Suspense>
   );
 }

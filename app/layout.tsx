@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Anton, Bricolage_Grotesque, Space_Grotesk, M_PLUS_1p } from "next/font/google";
+import { Anton, Bricolage_Grotesque, Space_Grotesk, Yusei_Magic } from "next/font/google";
 import "./globals.css";
 
 const anton = Anton({
@@ -18,9 +18,9 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
 });
 
-const mplus = M_PLUS_1p({
-  weight: ["800"],
-  variable: "--font-mplus",
+const yuseiMagic = Yusei_Magic({
+  weight: "400",
+  variable: "--font-yusei-magic",
   subsets: ["latin"],
 });
 
@@ -37,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="ja"
-      className={`${anton.variable} ${bricolage.variable} ${spaceGrotesk.variable} ${mplus.variable} h-full antialiased`}
+      className={`${anton.variable} ${bricolage.variable} ${spaceGrotesk.variable} ${yuseiMagic.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-background text-on-background">{children}</body>
     </html>

@@ -32,10 +32,10 @@
   --color-outline: #7e775f;
   --color-outline-variant: #d0c6ab;
 
-  --font-anton: var(--font-anton), var(--font-mplus), sans-serif;
-  --font-bricolage: var(--font-bricolage), var(--font-mplus), sans-serif;
-  --font-space-grotesk: var(--font-space-grotesk), var(--font-mplus), sans-serif;
-  --font-sans: var(--font-bricolage);
+  --font-anton: var(--font-anton), var(--font-yusei-magic), sans-serif;
+  --font-bricolage: var(--font-bricolage), var(--font-yusei-magic), sans-serif;
+  --font-space-grotesk: var(--font-space-grotesk), var(--font-yusei-magic), sans-serif;
+  --font-sans: var(--font-yusei-magic);
 
   --radius-sm: 0.125rem;
   --radius-md: 0.25rem;

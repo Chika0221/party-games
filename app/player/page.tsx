@@ -1,0 +1,149 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import { io, Socket } from "socket.io-client";
+import { CheckCircle2, ChevronRight, Send, User } from "lucide-react";
+
+export default function PlayerPage() {
+  const searchParams = useSearchParams();
+  const room = searchParams.get("room") || "default";
+  const name = searchParams.get("name") || "Player";
+  
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [gameState, setGameState] = useState<any>(null);
+
+  useEffect(() => {
+    const newSocket = io();
+    setSocket(newSocket);
+
+    newSocket.emit("join_room", { room_id: room, name, role: "player" });
+
+    newSocket.on("room_state", (state) => {
+      setGameState(state);
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, [room, name]);
+
+  const me = gameState?.players?.find((p: any) => p.id === socket?.id);
+
+  const handleSubmit = () => {
+    if (socket && answer.trim()) {
+      socket.emit("submit_answer", { room_id: room, answer });
+    }
+  };
+
+  const handleOpen = () => {
+    if (socket) {
+      socket.emit("open_answer", { room_id: room });
+    }
+  };
+
+  if (!gameState || !me) {
+    return (
+      <div className="flex-1 flex items-center justify-center font-anton text-4xl">
+        LOADING...
+      </div>
+    );
+  }
+
+  const topicLetter = gameState.current_topic ? gameState.current_topic.charAt(0) : "?";
+
+  return (
+    <main className="flex-1 flex flex-col bg-background p-5 gap-6 pb-32">
+      {/* Game Status Header */}
+      <header className="flex justify-between items-end pt-4">
+        <div className="flex flex-col">
+          <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-tighter mb-2">CURRENT THEME LETTER</span>
+          <div className="w-24 h-24 bg-primary-container brutal-border brutal-shadow-sm flex items-center justify-center rounded-md">
+            <span className="font-anton text-5xl text-on-primary-container">{topicLetter}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-end">
+          <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-tighter mb-2">STATUS</span>
+          <div className="bg-surface brutal-border brutal-shadow-sm px-4 py-2 flex items-center gap-2 rounded-md">
+            {me.status === 'thinking' && <span className="w-4 h-4 rounded-full bg-secondary-container" />}
+            {me.status === 'answered' && <CheckCircle2 className="w-5 h-5 text-primary" />}
+            {me.status === 'opened' && <CheckCircle2 className="w-5 h-5 text-secondary-container" />}
+            <span className="font-space-grotesk font-bold text-on-background">
+              {me.status === 'thinking' ? 'THINKING' : me.status === 'answered' ? 'HIDDEN' : 'OPENED'}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Question Card */}
+      <section className="bg-surface brutal-border brutal-shadow p-4 flex flex-col gap-1 rounded-md relative overflow-hidden">
+        <span className="font-space-grotesk font-bold text-secondary text-sm">CURRENT QUESTION</span>
+        <h2 className="font-sans text-2xl font-medium leading-tight">
+          {gameState.current_topic || "お題を待っています..."}
+        </h2>
+        {/* Background icon decoration */}
+        <div className="absolute right-[-20px] top-4 opacity-10">
+          <User className="w-24 h-24 text-on-background" />
+        </div>
+      </section>
+
+      {/* Input Field */}
+      {me.status === 'thinking' && (
+        <section className="flex flex-col gap-2 mt-4 flex-1">
+          <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-widest">YOUR ANSWER</span>
+          <textarea 
+            value={answer}
+            onChange={e => setAnswer(e.target.value)}
+            className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 font-anton text-3xl outline-none resize-none rounded-md focus:brutal-shadow-sm transition-shadow"
+            placeholder="TYPE HERE..."
+          />
+        </section>
+      )}
+      
+      {me.status !== 'thinking' && (
+        <section className="flex flex-col gap-2 mt-4 flex-1">
+          <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-widest">YOUR ANSWER</span>
+          <div className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 flex items-center justify-center rounded-md">
+             <span className="font-anton text-4xl text-center break-all">{me.answer}</span>
+          </div>
+        </section>
+      )}
+
+      {/* Action Button */}
+      <div className="fixed bottom-0 left-0 right-0 p-5 bg-background border-t-4 border-on-background z-10 flex flex-col gap-2 pb-8">
+        {me.status === 'thinking' ? (
+          <button 
+            onClick={handleSubmit}
+            disabled={!answer.trim()}
+            className="w-full h-20 bg-primary-container brutal-border brutal-shadow brutal-interactive flex items-center justify-center gap-4 rounded-md disabled:opacity-50 disabled:pointer-events-none"
+          >
+            <span className="font-sans font-bold text-2xl text-on-primary-container">SUBMIT</span>
+            <Send className="w-6 h-6" />
+          </button>
+        ) : me.status === 'answered' ? (
+          <button 
+            onClick={handleOpen}
+            className="w-full h-20 bg-secondary-container brutal-border brutal-shadow brutal-interactive flex items-center justify-center gap-4 rounded-md"
+          >
+            <span className="font-sans font-bold text-2xl text-on-secondary-container">OPEN</span>
+            <ChevronRight className="w-8 h-8 text-on-secondary-container" />
+          </button>
+        ) : (
+          <button 
+            disabled
+            className="w-full h-20 bg-surface-variant brutal-border brutal-shadow flex items-center justify-center gap-4 rounded-md opacity-70"
+          >
+            <span className="font-sans font-bold text-2xl text-on-surface-variant">OPENED</span>
+          </button>
+        )}
+        {me.status === 'answered' && (
+          <span className="text-center font-space-grotesk font-bold text-on-surface-variant text-sm opacity-60">
+            TAP TO SHOW YOUR ANSWER TO THE ROOM
+          </span>
+        )}
+      </div>
+    </main>
+  );
+}

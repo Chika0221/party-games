@@ -107,6 +107,13 @@ function PlayerContent() {
 
   const me = gameState?.players?.find((p: any) => p.id === socket?.id);
 
+  // Auto-submit answer when the device is face down
+  useEffect(() => {
+    if (isFaceDown && me?.status === 'thinking' && answer.trim() && socket) {
+      socket.emit("submit_answer", { room_id: room, answer });
+    }
+  }, [isFaceDown, me?.status, answer, socket, room]);
+
   const handleSubmit = () => {
     if (socket && answer.trim()) {
       socket.emit("submit_answer", { room_id: room, answer });

@@ -67,6 +67,14 @@ function AdminContent() {
     }
   };
 
+  const handleResetPlayer = (playerId: string) => {
+    if (socket) {
+      if (confirm("このプレイヤーの回答をリセットして考え中に戻しますか？")) {
+        socket.emit("reset_player", { room_id: room, player_id: playerId });
+      }
+    }
+  };
+
   const startEditingName = (player: any) => {
     setEditingPlayerId(player.id);
     setEditingName(player.name);
@@ -202,6 +210,12 @@ function AdminContent() {
                     )}
                   </td>
                   <td className="p-3 text-right">
+                    <button 
+                      onClick={() => handleResetPlayer(player.id)}
+                      className="bg-secondary-container text-on-secondary-container text-sm brutal-border px-3 py-1 rounded hover:translate-y-[-1px] transition-transform mr-2"
+                    >
+                      リセット
+                    </button>
                     <button 
                       onClick={() => handleKickPlayer(player.id)}
                       className="bg-error text-white text-sm brutal-border px-3 py-1 rounded hover:bg-red-600"

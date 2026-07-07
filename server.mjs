@@ -98,6 +98,17 @@ app.prepare().then(() => {
       }
     });
 
+    socket.on("reset_player", ({ room_id, player_id }) => {
+      if (rooms[room_id]) {
+        const player = rooms[room_id].players.find(p => p.id === player_id);
+        if (player) {
+          player.answer = '';
+          player.status = 'thinking';
+          io.to(room_id).emit("room_state", rooms[room_id]);
+        }
+      }
+    });
+
     socket.on("set_correct_answer", ({ room_id, answer }) => {
       if (rooms[room_id]) {
         rooms[room_id].correct_answer = answer;

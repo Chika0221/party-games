@@ -11,7 +11,6 @@ function ProjectorContent() {
   
   const [socket, setSocket] = useState<Socket | null>(null);
   const [gameState, setGameState] = useState<any>(null);
-  const [topicInput, setTopicInput] = useState("");
 
   useEffect(() => {
     const newSocket = io();
@@ -34,24 +33,7 @@ function ProjectorContent() {
 
   const topicLetter = gameState.current_topic ? gameState.current_topic.charAt(0) : "?";
   
-  const handleSetTopic = () => {
-    if (socket && topicInput) {
-      socket.emit("set_topic", { room_id: room, topic: topicInput });
-      setTopicInput("");
-    }
-  };
-
-  const handleOpenAll = () => {
-    if (socket) {
-      socket.emit("open_all", { room_id: room });
-    }
-  };
-
-  const handleReset = () => {
-    if (socket) {
-      socket.emit("reset_all", { room_id: room });
-    }
-  };
+  // Admin controls removed, handled by Admin screen
 
   // Fixed grid: maybe display 8-10 slots total
   const slots = Array.from({ length: Math.max(10, gameState.players?.length || 0) }, (_, i) => {
@@ -85,27 +67,15 @@ function ProjectorContent() {
             <div className="h-full bg-error w-full rounded-sm origin-left transition-transform duration-1000" />
          </div>
       </section>
-
+      
+      {/*    
       <section className="w-full max-w-7xl flex justify-between items-end">
         <div className="flex items-end gap-6 text-on-background">
            <span className="font-anton text-9xl leading-[0.8] text-primary drop-shadow-[6px_6px_0px_#1b1b1c]">{gameState.players?.length || 0}</span>
            <span className="font-anton text-6xl leading-none text-on-surface-variant">/ 10</span>
         </div>
-        
-        {/* Admin Controls */}
-        <div className="flex gap-4 items-center">
-           <input 
-             type="text" 
-             value={topicInput}
-             onChange={e => setTopicInput(e.target.value)}
-             placeholder="新しいお題を入力"
-             className="brutal-border px-4 py-3 font-sans text-lg outline-none focus:brutal-shadow-sm rounded-md"
-           />
-           <button onClick={handleSetTopic} className="bg-primary-container brutal-border brutal-interactive brutal-shadow-sm font-anton text-xl px-6 py-3 rounded-md">SET TOPIC</button>
-           <button onClick={handleOpenAll} className="bg-secondary-container text-on-secondary-container brutal-border brutal-interactive brutal-shadow-sm font-anton text-xl px-6 py-3 rounded-md">OPEN ALL</button>
-           <button onClick={handleReset} className="bg-tertiary-container text-on-tertiary-container brutal-border brutal-interactive brutal-shadow-sm font-anton text-xl px-6 py-3 rounded-md">RESET</button>
-        </div>
       </section>
+      */}
 
       {/* Grid of Players */}
       <section className="w-full max-w-7xl grid grid-cols-5 gap-6 pb-20 mt-4">
@@ -140,6 +110,18 @@ function ProjectorContent() {
           )
         })}
       </section>
+
+      {/* Correct Answer Overlay */}
+      {gameState.correct_answer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-500">
+          <div className="bg-primary-container p-16 rounded-3xl brutal-border shadow-[16px_16px_0px_#1b1b1c] transform animate-in zoom-in-75 duration-500 max-w-[90vw] text-center">
+            <h2 className="font-space-grotesk font-bold text-3xl text-on-primary-container mb-4 tracking-widest uppercase">CORRECT ANSWER</h2>
+            <div className="font-sans font-bold text-9xl leading-tight text-on-primary-container break-words">
+              {gameState.correct_answer}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

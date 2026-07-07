@@ -21,7 +21,7 @@ app.prepare().then(() => {
       socket.join(room_id);
       
       if (role === 'player') {
-        const room = rooms[room_id] || { id: room_id, current_topic: '', players: [] };
+        const room = rooms[room_id] || { id: room_id, current_topic: '', players: [], correct_answer: null };
         rooms[room_id] = room;
 
         const player_number = room.players.length + 1;
@@ -37,7 +37,7 @@ app.prepare().then(() => {
 
         io.to(room_id).emit("room_state", room);
       } else {
-        const room = rooms[room_id] || { id: room_id, current_topic: '', players: [] };
+        const room = rooms[room_id] || { id: room_id, current_topic: '', players: [], correct_answer: null };
         rooms[room_id] = room;
         socket.emit("room_state", room);
       }
@@ -46,6 +46,7 @@ app.prepare().then(() => {
     socket.on("set_topic", ({ room_id, topic }) => {
       if (rooms[room_id]) {
         rooms[room_id].current_topic = topic;
+        rooms[room_id].correct_answer = null;
         rooms[room_id].players.forEach(p => {
           p.answer = '';
           p.status = 'thinking';
@@ -88,11 +89,43 @@ app.prepare().then(() => {
 
     socket.on("reset_all", ({ room_id }) => {
       if (rooms[room_id]) {
+        rooms[room_id].correct_answer = null;
         rooms[room_id].players.forEach(p => {
           p.answer = '';
           p.status = 'thinking';
         });
         io.to(room_id).emit("room_state", rooms[room_id]);
+      }
+    });
+
+    socket.on("set_correct_answer", ({ room_id, answer }) => {
+      if (rooms[room_id]) {
+        rooms[room_id].correct_answer = answer;
+        io.to(room_id).emit("room_state", rooms[room_id]);
+      }
+    });
+
+    socket.on("kick_player", ({ room_id, player_id }) => {
+      if (rooms[room_id]) {
+        const room = rooms[room_id];
+        const playerIndex = room.players.findIndex(p => p.id === player_id);
+        if (playerIndex !== -1) {
+          room.players.splice(playerIndex, 1);
+          room.players.forEach((p, index) => {
+            p.player_number = index + 1;
+          });
+          io.to(room_id).emit("room_state", room);
+        }
+      }
+    });
+
+    socket.on("rename_player", ({ room_id, player_id, new_name }) => {
+      if (rooms[room_id]) {
+        const player = rooms[room_id].players.find(p => p.id === player_id);
+        if (player) {
+          player.name = new_name;
+          io.to(room_id).emit("room_state", rooms[room_id]);
+        }
       }
     });
 

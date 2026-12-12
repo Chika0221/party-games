@@ -142,9 +142,9 @@ function ProjectorContent() {
       : { label: "ANSWERED", value: answeredCount, total: players.length };
   const ratio = progress.total > 0 ? progress.value / progress.total : 0;
   const phaseLabel =
-    phase === "voting" ? "VOTING TIME: スマホから一番おもしろい回答に投票！" :
+    phase === "voting" ? "スマホから一番おもしろい回答に投票！" :
     phase === "result" ? "RESULT" :
-    "OOGIRI BATTLE";
+    "";
 
   const bestPlayers = gameState.best
     .map((id) => players.find((p) => p.id === id))
@@ -164,14 +164,10 @@ function ProjectorContent() {
         </div>
 
         <div className={clsx("flex-1 bg-surface brutal-border rounded-xl relative overflow-hidden flex flex-col justify-center z-10", dense ? "h-36 px-8 py-4 brutal-shadow-sm" : "p-8 brutal-shadow")}>
-          <span className={clsx("font-space-grotesk font-bold text-secondary tracking-widest", dense ? "text-base mb-1" : "text-lg mb-2")}>{phaseLabel}</span>
+          {phaseLabel && <span className={clsx("font-space-grotesk font-bold text-secondary tracking-widest", dense ? "text-base mb-1" : "text-lg mb-2")}>{phaseLabel}</span>}
           <h1 className={clsx("font-anton text-on-background whitespace-pre-wrap max-w-6xl", dense ? "text-4xl leading-normal line-clamp-2" : "text-5xl leading-tight line-clamp-3")}>
             {gameState.current_topic || "お題を入力してください"}
           </h1>
-          {/* Decorative striped circle */}
-          <div className="absolute right-[-40px] top-[-40px] w-64 h-64 rounded-full border-4 border-on-background bg-primary-container opacity-30 -rotate-12 z-[-1]" style={{
-            backgroundImage: "repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(27,27,28,0.2) 10px, rgba(27,27,28,0.2) 20px)"
-          }} />
         </div>
       </section>
 
@@ -215,7 +211,7 @@ function ProjectorContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-500">
           <div className="bg-primary-container p-16 rounded-3xl brutal-border shadow-[16px_16px_0px_#1b1b1c] transform animate-in zoom-in-75 duration-500 max-w-[90vw] max-h-[90vh] overflow-y-auto text-center flex flex-col items-center gap-8">
             <h2 className="font-space-grotesk font-bold text-3xl text-on-primary-container tracking-widest uppercase flex items-center gap-3">
-              <Trophy className="w-10 h-10" /> BEST ANSWER
+              <Trophy className="w-10 h-10" />
             </h2>
             {bestPlayers.length === 0 && (
               <div className="font-sans font-bold text-6xl text-on-primary-container">投票なし</div>

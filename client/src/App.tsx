@@ -1,5 +1,5 @@
 import { normalizeRoomCode } from '../../shared/rules.ts'
-import { HomeLink, Notice, Page } from './components/ui.tsx'
+import { HomeLink, Notice, Page } from './components/layout.tsx'
 import { HostPage } from './pages/HostPage.tsx'
 import { ParticipantPage } from './pages/ParticipantPage.tsx'
 import { ScreenPage } from './pages/ScreenPage.tsx'

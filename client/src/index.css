@@ -1,13 +1,90 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
-@theme {
+/* shadcn/ui の部品が使う、開閉の状態 */
+@custom-variant data-open {
+  &:where([data-state='open']) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state='closed']) {
+    @slot;
+  }
+}
+
+@theme inline {
   --font-sans: 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  /* AI側・人間側の知らせと、結果発表の色 */
+  --color-human: var(--human);
+  --color-like: var(--like);
+  --color-stage: var(--stage);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+:root {
+  --background: oklch(0.99 0.002 260);
+  --foreground: oklch(0.22 0.02 265);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.32 0.05 265);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.945 0.008 260);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.955 0.006 260);
+  --muted-foreground: oklch(0.47 0.02 262);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.52 0.21 27);
+  --border: oklch(0.89 0.01 260);
+  --input: oklch(0.7 0.015 260);
+  --ring: oklch(0.55 0.09 265);
+  --human: oklch(0.86 0.11 70);
+  --like: oklch(0.56 0.22 12);
+  --stage: oklch(0.89 0.18 95);
+  --radius: 0.75rem;
 }
 
-:focus-visible {
-  @apply outline-2 outline-offset-2 outline-teal-700;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    /* 「ょ」や「ー」が行の先頭に来ないようにする */
+    line-break: strict;
+  }
+}
+
+/* 大画面の長さの単位。16:9 の画面で横幅の 1% になり、比率が違っても縦にはみ出さない */
+.screen {
+  --u: min(1vw, 1.7778vh);
 }

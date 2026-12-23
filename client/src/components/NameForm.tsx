@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { normalizeName, normalizeRoomCode } from '../../../shared/rules.ts'
 import { errorMessage, joinAsNewParticipant } from '../lib/connection.ts'
-import { Button, ErrorText, TextField } from './ui.tsx'
+import { ErrorText, TextField } from './layout.tsx'
+import { Button } from './ui/button.tsx'
 
 /** 参加の入力欄。code を渡すと名前だけを聞く */
 export function NameForm({ code: fixedCode, onJoined }: { code?: string; onJoined: (code: string, token: string) => void }) {
@@ -44,11 +45,11 @@ export function NameForm({ code: fixedCode, onJoined }: { code?: string; onJoine
         onChange={(e) => setNameInput(e.target.value)}
         autoComplete="nickname"
       />
-      <p className="text-sm leading-relaxed text-stone-600">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         名前は大画面に出ます。個人情報や、特定の人を傷つける内容は書かないでください。
       </p>
       {error && <ErrorText>{error}</ErrorText>}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" size="lg" disabled={sending}>
         {sending ? '参加しています…' : 'ルームに入る'}
       </Button>
     </form>

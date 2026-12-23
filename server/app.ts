@@ -3,10 +3,9 @@
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import sirv from 'sirv'
-import type { RoomStore } from './game/roomStore.ts'
-import { attachRealtime } from './realtime.ts'
+import { attachRealtime, type RealtimeOptions } from './realtime.ts'
 
-export function createApp(options: { distDir: string; store?: RoomStore }) {
+export function createApp(options: { distDir: string } & RealtimeOptions) {
   const serveStatic = existsSync(options.distDir)
     ? sirv(options.distDir, {
         single: true,
@@ -28,6 +27,6 @@ export function createApp(options: { distDir: string; store?: RoomStore }) {
     serveStatic(req, res, () => sendText(404, 'Not Found'))
   })
 
-  const realtime = attachRealtime(httpServer, options.store)
+  const realtime = attachRealtime(httpServer, options)
   return { httpServer, close: () => realtime.close() }
 }

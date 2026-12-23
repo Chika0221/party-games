@@ -4,6 +4,7 @@ import type {
   ClientToServerEvents,
   ErrorCode,
   HostState,
+  LikeTotal,
   Result,
   Role,
   RoomState,
@@ -11,10 +12,20 @@ import type {
   ServerToClientEvents,
   SessionEndReason,
 } from '../../../shared/protocol.ts'
-import { MAX_NAME_LENGTH, MAX_PARTICIPANTS } from '../../../shared/rules.ts'
+import { MAX_NAME_LENGTH, MAX_PARTICIPANTS, MAX_TEXT_LENGTH, MAX_UNUSED_QUESTIONS, MIN_PLAYERS } from '../../../shared/rules.ts'
 
 type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 export type RequestError = ErrorCode | 'unreachable'
+
+/** 参加したあとに使う操作 */
+type RequestEvent = Exclude<keyof ClientToServerEvents, 'room:create' | 'room:join'>
+type RequestResult<E extends RequestEvent> =
+  | Parameters<NonNullable<Parameters<ClientToServerEvents[E]>[1]>>[0]
+  | { ok: false; error: RequestError }
+export type SendRequest = <E extends RequestEvent>(
+  event: E,
+  payload: Parameters<ClientToServerEvents[E]>[0],
+) => Promise<RequestResult<E>>
 
 const TIMEOUT_MS = 10_000
 
@@ -47,6 +58,26 @@ export const joinAsNewParticipant = (code: string, name: string) =>
     socket.timeout(TIMEOUT_MS).emitWithAck('room:join', { code, role: 'participant', name }),
   )
 
+interface AnyEmitter {
+  emitWithAck(event: string, payload: object): Promise<unknown>
+}
+
+interface Deadline {
+  step: number
+  /** performance.now() での時刻 */
+  at: number
+}
+
+/**
+ * 届いた残り時間を、この端末での終わりの時刻に直す。
+ * 通信の遅れの分だけ遅い時刻になるので、同じ段階では、いちばん早い値を使う。
+ */
+function nextDeadline(previous: Deadline | null, state: RoomState): Deadline | null {
+  if (state.remainingMs === undefined) return null
+  const at = performance.now() + state.remainingMs
+  return { step: state.step, at: previous?.step === state.step ? Math.min(previous.at, at) : at }
+}
+
 /** ルームとの接続を保つ。切れたら自動でつなぎ直し、同じトークンで復帰する */
 export function useRoomConnection(input: { code: string; role: Role; token?: string }) {
   const { code, role, token } = input
@@ -57,6 +88,8 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
   const [room, setRoom] = useState<RoomState | null>(null)
   const [self, setSelf] = useState<SelfState | null>(null)
   const [host, setHost] = useState<HostState | null>(null)
+  const [likeTotal, setLikeTotal] = useState<LikeTotal | null>(null)
+  const [deadline, setDeadline] = useState<Deadline | null>(null)
 
   useEffect(() => {
     const socket = openSocket()
@@ -86,7 +119,11 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
       if (!closed) setOnline(false)
     })
     socket.on('session:end', end)
-    socket.on('room:state', setRoom)
+    socket.on('room:state', (state) => {
+      setRoom(state)
+      setDeadline((previous) => nextDeadline(previous, state))
+    })
+    socket.on('like:total', setLikeTotal)
     socket.on('self:state', setSelf)
     socket.on('host:state', setHost)
 
@@ -96,22 +133,26 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
     }
   }, [code, role, token, attempt])
 
-  const kick = useCallback(async (participantId: string): Promise<Result | { ok: false; error: RequestError }> => {
+  const send = useCallback(async (event: RequestEvent, payload: object) => {
     const socket = socketRef.current
+    // 切れている間に押した操作を、つながったあとで勝手に送らない
     if (!socket?.connected) return { ok: false, error: 'unreachable' }
     try {
-      return await socket.timeout(TIMEOUT_MS).emitWithAck('host:kick', { participantId })
+      return await (socket.timeout(TIMEOUT_MS) as unknown as AnyEmitter).emitWithAck(event, payload)
     } catch {
       return { ok: false, error: 'unreachable' }
     }
-  }, [])
+  }, []) as SendRequest
 
   const retry = useCallback(() => {
     setEnded(null)
     setAttempt((n) => n + 1)
   }, [])
 
-  return { online, ended, room, self, host, kick, retry }
+  const presenting = room?.presenting
+  // 「いいね」の合計は、全体の状態より頻繁に届く
+  const likes = presenting && likeTotal?.answerId === presenting.answerId ? likeTotal.total : (presenting?.likes ?? 0)
+  return { online, ended, room, self, host, likes, deadline: deadline?.at ?? null, send, retry }
 }
 
 export function errorMessage(error: RequestError): string {
@@ -124,6 +165,21 @@ export function errorMessage(error: RequestError): string {
       return `このルームは満員です（最大${MAX_PARTICIPANTS}人）。`
     case 'too_many_rooms':
       return '今はこれ以上ルームを作れません。時間をおいて試してください。'
+    case 'name_taken':
+      return 'この名前は、ほかの人が使っています。別の名前を入力してください。'
+    case 'invalid_text':
+      return `1〜${MAX_TEXT_LENGTH}文字で入力してください。`
+    case 'too_many_questions':
+      return `投稿できるのは${MAX_UNUSED_QUESTIONS}問までです。使われると、また投稿できます。`
+    case 'question_not_found':
+      return 'この質問は、もうありません。'
+    case 'already_answered':
+      return '回答はもう送られています。'
+    case 'not_enough_players':
+      return `接続中の参加者が${MIN_PLAYERS}人以上になると始められます。`
+    case 'stale':
+    case 'wrong_phase':
+      return '進行が変わったため、この操作はできませんでした。'
     case 'participant_not_found':
       return 'この参加者は、すでに退出しています。'
     case 'unreachable':

@@ -19,22 +19,49 @@ import {
   detach,
   kickParticipant,
   resumeParticipant,
-  toHostState,
-  toRoomState,
-  toScreenState,
-  toSelfState,
+  type Participant,
   type Room,
 } from './game/room.ts'
 import { RoomStore } from './game/roomStore.ts'
+import {
+  advanceByClock,
+  advanceByHost,
+  DEFAULT_TIMINGS,
+  postQuestion,
+  removeQuestion,
+  setExcluded,
+  setLikes,
+  setSide,
+  startRound,
+  submitAnswer,
+  type Timings,
+} from './game/round.ts'
+import { toHostState, toLikeTotal, toRoomState, toScreenState, toSelfState } from './game/views.ts'
 
 /** この時間内に起きた変化は、1回の配信にまとめる */
 const BROADCAST_INTERVAL_MS = 100
+/** 「いいね」の合計を配信する間隔 */
+const LIKE_BROADCAST_INTERVAL_MS = 150
 const SWEEP_INTERVAL_MS = 60 * 1000
 const MAX_TOKEN_LENGTH = 100
 
 interface SocketData {
-  session?: { room: Room; role: Role }
+  session?: { room: Room; role: Role; participant?: Participant }
   createdRoom?: boolean
+  /** 最後に送った self:state。変わっていなければ送らない */
+  lastSelf?: string
+}
+
+export interface RealtimeOptions {
+  store?: RoomStore
+  /** テストで待ち時間を短くするときに渡す */
+  timings?: Partial<Timings>
+}
+
+interface RoomTimers {
+  broadcast?: NodeJS.Timeout
+  likes?: NodeJS.Timeout
+  clock?: { endsAt: number; timer: NodeJS.Timeout }
 }
 type AppServer = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>
@@ -43,10 +70,13 @@ const newSecret = () => randomBytes(24).toString('base64url')
 const newPublicId = () => randomBytes(9).toString('base64url')
 const newRoomCode = () =>
   Array.from({ length: ROOM_CODE_LENGTH }, () => ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)]).join('')
+const secureRandom = () => randomInt(2 ** 32) / 2 ** 32
 const channel = (room: Room, role: Role) => `${room.code}:${role}`
 const fail = (error: ErrorCode) => ({ ok: false, error }) as const
 
-export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) {
+export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions = {}) {
+  const store = options.store ?? new RoomStore()
+  const timings = { ...DEFAULT_TIMINGS, ...options.timings }
   const io: AppServer = new Server(httpServer, {
     serveClient: false,
     maxHttpBufferSize: 16 * 1024,
@@ -55,23 +85,78 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
     pingTimeout: 10_000,
   })
 
-  const pending = new Map<Room, NodeJS.Timeout>()
+  /** 動いているタイマー。ルームを片付けるときと終了時に、まとめて止める */
+  const roomTimers = new Map<Room, RoomTimers>()
 
-  function broadcastSoon(room: Room) {
-    if (pending.has(room)) return
-    pending.set(
-      room,
-      setTimeout(() => {
-        pending.delete(room)
-        io.to([channel(room, 'participant'), channel(room, 'host')]).emit('room:state', toRoomState(room))
-        io.to(channel(room, 'screen')).emit('room:state', toScreenState(room))
-        io.to(channel(room, 'host')).emit('host:state', toHostState(room))
-      }, BROADCAST_INTERVAL_MS),
-    )
+  function timersOf(room: Room): RoomTimers {
+    let timers = roomTimers.get(room)
+    if (!timers) roomTimers.set(room, (timers = {}))
+    return timers
   }
 
+  function clearTimers(room: Room) {
+    const timers = roomTimers.get(room)
+    clearTimeout(timers?.broadcast)
+    clearTimeout(timers?.likes)
+    clearTimeout(timers?.clock?.timer)
+    roomTimers.delete(room)
+  }
+
+  function broadcastSoon(room: Room) {
+    const timers = timersOf(room)
+    timers.broadcast ??= setTimeout(() => {
+      timers.broadcast = undefined
+      const now = Date.now()
+      for (const participant of room.participants.values()) sendSelf(room, participant)
+      io.to([channel(room, 'participant'), channel(room, 'host')]).emit('room:state', toRoomState(room, now))
+      io.to(channel(room, 'screen')).emit('room:state', toScreenState(room, now))
+      io.to(channel(room, 'host')).emit('host:state', toHostState(room))
+    }, BROADCAST_INTERVAL_MS)
+  }
+
+  function broadcastLikesSoon(room: Room) {
+    const timers = timersOf(room)
+    timers.likes ??= setTimeout(() => {
+      timers.likes = undefined
+      const total = toLikeTotal(room)
+      if (!total) return
+      io.to([channel(room, 'participant'), channel(room, 'host'), channel(room, 'screen')]).emit('like:total', total)
+    }, LIKE_BROADCAST_INTERVAL_MS)
+  }
+
+  function sendSelf(room: Room, participant: Participant) {
+    const socket = participant.connectionId && io.sockets.sockets.get(participant.connectionId)
+    if (!socket) return
+    const state = toSelfState(room, participant)
+    const json = JSON.stringify(state)
+    if (socket.data.lastSelf === json) return
+    socket.data.lastSelf = json
+    socket.emit('self:state', state)
+  }
+
+  /** 今の段階の終わりに合わせて、タイマーを掛け直す */
+  function scheduleClock(room: Room) {
+    const timers = timersOf(room)
+    if (timers.clock?.endsAt === room.endsAt) return
+    clearTimeout(timers.clock?.timer)
+    timers.clock = undefined
+    if (room.endsAt === null) return
+    const timer = setTimeout(
+      () => {
+        timers.clock = undefined
+        advanceByClock(room, Date.now(), timings)
+        // 少し早く呼ばれて進まなかった場合も、ここで掛け直される
+        touch(room)
+      },
+      Math.max(0, room.endsAt - Date.now()),
+    )
+    timers.clock = { endsAt: room.endsAt, timer }
+  }
+
+  /** ルームの状態を変えたあとに呼ぶ */
   function touch(room: Room) {
     room.lastActiveAt = Date.now()
+    scheduleClock(room)
     broadcastSoon(room)
   }
 
@@ -104,8 +189,8 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
     const room = store.get(code)
     if (!room) return fail('room_not_found')
 
-    const enter = () => {
-      socket.data.session = { room, role }
+    const enter = (participant?: Participant) => {
+      socket.data.session = { room, role, participant }
       void socket.join(channel(room, role))
       touch(room)
     }
@@ -126,8 +211,8 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
       const result = resumeParticipant(room, token, socket.id)
       if (!result.ok) return result
       endSession(result.previous, 'replaced')
-      enter()
-      socket.emit('self:state', toSelfState(result.participant))
+      enter(result.participant)
+      sendSelf(room, result.participant)
       return { ok: true, token }
     }
     const result = addParticipant(room, {
@@ -137,20 +222,41 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
       connectionId: socket.id,
     })
     if (!result.ok) return result
-    enter()
-    socket.emit('self:state', toSelfState(result.participant))
+    enter(result.participant)
+    sendSelf(room, result.participant)
     return { ok: true, token: result.participant.token }
   }
 
-  function kick(socket: AppSocket, request: Record<string, unknown>): Result {
-    const session = socket.data.session
-    if (session?.role !== 'host') return fail('forbidden')
+  function kick(room: Room, request: Record<string, unknown>): Result {
     if (typeof request.participantId !== 'string') return fail('invalid_request')
-    const kicked = kickParticipant(session.room, request.participantId)
+    const kicked = kickParticipant(room, request.participantId)
     if (!kicked) return fail('participant_not_found')
     endSession(kicked.connectionId, 'kicked')
-    touch(session.room)
     return { ok: true }
+  }
+
+  /** 司会の操作。成功したら配信する */
+  function asHost(socket: AppSocket, action: (room: Room) => Result): Result {
+    const session = socket.data.session
+    if (session?.role !== 'host') return fail('forbidden')
+    const result = action(session.room)
+    if (result.ok) touch(session.room)
+    return result
+  }
+
+  function asParticipant<T>(socket: AppSocket, action: (room: Room, participant: Participant) => Result<T>): Result<T> {
+    const session = socket.data.session
+    if (!session?.participant) return fail('forbidden')
+    return action(session.room, session.participant)
+  }
+
+  function like(room: Room, participant: Participant, request: Record<string, unknown>): Result {
+    const result = setLikes(room, participant, { answerId: request.answerId, count: request.count, now: Date.now() })
+    if (result.ok) {
+      room.lastActiveAt = Date.now()
+      broadcastLikesSoon(room)
+    }
+    return result
   }
 
   io.on('connection', (socket) => {
@@ -161,6 +267,9 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
         const request = args[0]
         let result: Result
         try {
+          // タイマーより先に操作が届いても、時間切れを正しく判定する
+          const room = socket.data.session?.room
+          if (room && advanceByClock(room, Date.now(), timings)) touch(room)
           result =
             typeof request === 'object' && request !== null && !Array.isArray(request)
               ? handler(request as Record<string, unknown>)
@@ -175,7 +284,39 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
 
     handle('room:create', () => create(socket))
     handle('room:join', (request) => join(socket, request))
-    handle('host:kick', (request) => kick(socket, request))
+    const handleHost = (event: keyof ClientToServerEvents, action: (room: Room, request: Record<string, unknown>) => Result) =>
+      handle(event, (request) => asHost(socket, (room) => action(room, request)))
+    const handleParticipant = (
+      event: keyof ClientToServerEvents,
+      action: (room: Room, participant: Participant, request: Record<string, unknown>) => Result,
+    ) =>
+      handle(event, (request) =>
+        asParticipant(socket, (room, participant) => {
+          const result = action(room, participant, request)
+          if (result.ok) touch(room)
+          return result
+        }),
+      )
+
+    handleParticipant('question:post', (room, participant, { text }) =>
+      postQuestion(room, participant, { id: newPublicId(), text }),
+    )
+    handleParticipant('side:set', (room, participant, { round, side }) => setSide(room, participant, { round, side }))
+    handleParticipant('answer:submit', (room, participant, { round, text }) =>
+      submitAnswer(room, participant, { id: newPublicId(), round, text, now: Date.now() }),
+    )
+    // 連打のたびに全体の状態を送らないよう、合計だけを別に配信する
+    handle('like:set', (request) => asParticipant(socket, (room, participant) => like(room, participant, request)))
+
+    handleHost('host:kick', kick)
+    handleHost('host:remove-question', (room, { questionId }) => removeQuestion(room, questionId))
+    handleHost('host:start-round', (room, { step, questionId, text }) =>
+      startRound(room, { step, questionId, text, now: Date.now() }, timings),
+    )
+    handleHost('host:exclude', (room, { answerId, excluded }) => setExcluded(room, { answerId, excluded }))
+    handleHost('host:advance', (room, { step, action }) =>
+      advanceByHost(room, { step, action, now: Date.now(), random: secureRandom }, timings),
+    )
 
     socket.on('disconnect', () => {
       const room = socket.data.session?.room
@@ -185,6 +326,7 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
 
   const sweepTimer = setInterval(() => {
     for (const room of store.sweep(Date.now())) {
+      clearTimers(room)
       for (const id of connectionIds(room)) endSession(id, 'room_closed')
     }
   }, SWEEP_INTERVAL_MS)
@@ -193,9 +335,9 @@ export function attachRealtime(httpServer: HttpServer, store = new RoomStore()) 
     /** 全接続を閉じ、HTTP サーバーも閉じる */
     async close() {
       clearInterval(sweepTimer)
-      for (const timer of pending.values()) clearTimeout(timer)
-      pending.clear()
       await io.close()
+      // 切断の処理で新しいタイマーが掛かるので、接続を閉じたあとに止める
+      for (const room of [...roomTimers.keys()]) clearTimers(room)
     },
   }
 }

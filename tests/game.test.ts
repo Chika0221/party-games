@@ -7,7 +7,8 @@ import { io, type Socket } from 'socket.io-client'
 import { createApp } from '../server/app.ts'
 import type { HostState, RoomState, SelfState } from '../shared/protocol.ts'
 
-const timings = { questionMs: 150, answeringMs: 1_500, likeGraceMs: 300 }
+// 演出の待ち時間は tests/show.test.ts で確かめる
+const timings = { questionMs: 150, answeringMs: 1_500, likeGraceMs: 300, showScale: 0 }
 let app: ReturnType<typeof createApp>
 let url: string
 let clients: Client[] = []

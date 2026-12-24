@@ -231,3 +231,31 @@ test('/healthz と画面の URL に直接アクセスできる', async () => {
   assert.equal((await fetch(`${url}/%`)).status < 500, true)
   assert.equal((await fetch(url, { method: 'POST' })).status, 405)
 })
+
+test('動かしたまま再ビルドしても、新しい画面を開ける', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'oogiri-live-rebuild-'))
+  const other = createApp({ distDir: join(dir, 'dist') })
+  await new Promise<void>((resolve) => other.httpServer.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${(other.httpServer.address() as AddressInfo).port}`
+  const build = (name: string) => {
+    rmSync(join(dir, 'dist'), { recursive: true, force: true })
+    mkdirSync(join(dir, 'dist/assets'), { recursive: true })
+    writeFileSync(join(dir, 'dist/index.html'), name)
+    writeFileSync(join(dir, `dist/assets/${name}.js`), name)
+  }
+  try {
+    assert.equal((await fetch(base)).status, 503)
+    for (const name of ['first', 'second']) {
+      build(name)
+      assert.equal(await (await fetch(`${base}/room/ACDEFG`)).text(), name)
+      const asset = await fetch(`${base}/assets/${name}.js`)
+      assert.equal(await asset.text(), name)
+      assert.match(asset.headers.get('cache-control')!, /immutable/)
+    }
+    assert.equal((await fetch(`${base}/assets/first.js`)).status, 404)
+    assert.equal((await fetch(`${base}/..%2f..%2fetc/passwd.txt`)).status, 404)
+  } finally {
+    await other.close()
+    rmSync(dir, { recursive: true })
+  }
+})

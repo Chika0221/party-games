@@ -1,14 +1,28 @@
-// 結果発表の大画面。普段の静かな画面と対比させ、大きな文字と強い色で見せる。
+// 結果の大画面。発表の演出（RevealShow）のあとに、全体の一覧を出す。
 
-import { Heart } from 'lucide-react'
+import { SCREEN_RANKING_SIZE } from '../../../../shared/timeline.ts'
 import type { ResultAnswer, RoomState } from '../../../../shared/protocol.ts'
+import { PhrasedText } from '../../components/PhrasedText.tsx'
+import type { ShowClock } from '../../lib/connection.ts'
 import { authorText } from '../../lib/text.ts'
 import { fitText, units } from './fitText.ts'
+import { RevealShow } from './RevealShow.tsx'
+import { Likes, stageClass } from './stage.tsx'
 
-const stageClass =
-  'screen flex h-dvh flex-col gap-[calc(var(--u)*1.6)] overflow-hidden bg-stage px-[calc(var(--u)*3)] py-[calc(var(--u)*2)] text-foreground'
+export function ResultStage({ room, show }: { room: RoomState; show: ShowClock }) {
+  const entries = (room.result ?? []).map((a) => ({
+    key: a.id,
+    rank: a.rank,
+    text: a.text,
+    name: authorText(a.author),
+    points: a.points > 0 ? `+${a.points}点` : '',
+    likes: a.likes,
+  }))
+  const labels = { title: '結果発表！', subtitle: room.round?.question, drum: '第1位は…', top: '第1位' }
+  return <RevealShow entries={entries} labels={labels} show={show} summary={<ResultSummary room={room} />} />
+}
 
-export function ResultStage({ room }: { room: RoomState }) {
+function ResultSummary({ room }: { room: RoomState }) {
   const result = room.result ?? []
   const winner = result.filter((a) => a.rank === 1).length === 1 ? result[0] : undefined
   const others = winner ? result.slice(1) : result
@@ -50,8 +64,8 @@ function Winner({ answer, wide }: { answer: ResultAnswer; wide: boolean }) {
         1位
         <Likes count={answer.likes} size={4} />
       </p>
-      <p className="font-bold whitespace-pre-wrap wrap-anywhere" style={{ fontSize: units(size), lineHeight: 1.35 }}>
-        {answer.text}
+      <p className="phrased font-bold whitespace-pre-wrap" style={{ fontSize: units(size), lineHeight: 1.35 }}>
+        <PhrasedText text={answer.text} />
       </p>
       <p className="font-bold wrap-anywhere text-stage" style={{ fontSize: units(3), lineHeight: 1.2 }}>
         {authorText(answer.author)}
@@ -89,27 +103,26 @@ function Row({ answer, size }: { answer: ResultAnswer; size: RowSize }) {
           <Likes count={answer.likes} size={name} />
         </p>
         <p
-          className={`wrap-anywhere ${clamp}`}
+          className={`phrased ${clamp}`}
           style={{ fontSize: units(text), lineHeight: 1.25 }}
         >
-          {answer.text}
+          <PhrasedText text={answer.text} />
         </p>
       </div>
     </li>
   )
 }
 
-function Likes({ count, size }: { count: number; size: number }) {
-  return (
-    <span className="flex shrink-0 items-center gap-[0.25em] tabular-nums" style={{ fontSize: units(size), lineHeight: 1 }}>
-      <Heart aria-label="いいね" className="size-[0.85em] fill-current" />
-      {count}
-    </span>
-  )
+export function FinalStage({ room, show }: { room: RoomState; show: ShowClock }) {
+  const entries = (room.ranking ?? [])
+    .slice(0, SCREEN_RANKING_SIZE)
+    .map((r) => ({ key: r.name, rank: r.rank, text: null, name: r.name, points: `${r.score}点` }))
+  const labels = { title: '総合結果！', drum: '優勝は…', top: '優勝' }
+  return <RevealShow entries={entries} labels={labels} show={show} summary={<FinalSummary room={room} />} />
 }
 
-export function FinalStage({ room }: { room: RoomState }) {
-  const ranking = (room.ranking ?? []).slice(0, 8)
+function FinalSummary({ room }: { room: RoomState }) {
+  const ranking = (room.ranking ?? []).slice(0, SCREEN_RANKING_SIZE)
   const size = Math.min(5, 40 / Math.max(1, ranking.length) / 1.5)
   return (
     <main className={stageClass}>

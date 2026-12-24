@@ -6,6 +6,8 @@ import { Countdown } from '../../components/Countdown.tsx'
 import { ErrorText } from '../../components/layout.tsx'
 import { Badge } from '../../components/ui/badge.tsx'
 import { Button } from '../../components/ui/button.tsx'
+import type { ShowClock } from '../../lib/connection.ts'
+import { useShowTime } from '../../lib/show.ts'
 import { authorText } from '../../lib/text.ts'
 import { useAction } from '../../lib/useAction.ts'
 import type { HostProps } from '../HostPage.tsx'
@@ -20,13 +22,29 @@ const PHASE_NAMES: Record<Phase, string> = {
   final: '総合結果',
 }
 
+/** 次の回答に変わってから、進めるボタンを押せるようになるまで。続けて押して回答をとばすのを防ぐ */
+const NEXT_LOCK_MS = 1_200
+
+interface ProgressProps extends HostProps {
+  likes: number
+  deadline: number | null
+  show: ShowClock
+}
+
 /** 今の段階と、次に押すボタン */
-export function Progress({ room, host, online, send, likes, deadline }: HostProps & { likes: number; deadline: number | null }) {
+export function Progress({ room, host, online, send, likes, deadline, show }: ProgressProps) {
   const { busy, error, run } = useAction()
   const { round, phase, presenting, slots } = room
+  const onAir = room.showElapsedMs !== undefined
+  const locked = useShowTime(show, [NEXT_LOCK_MS], NEXT_LOCK_MS) < NEXT_LOCK_MS
   const advance = (action: HostAction) => run(() => send('host:advance', { step: room.step, action }))
-  const next = (action: HostAction, label: string) => (
-    <Button size="lg" className="self-start" disabled={!online || busy} onClick={() => advance(action)}>
+  const next = (action: HostAction, label: string, options: { early?: boolean; disabled?: boolean } = {}) => (
+    <Button
+      size="lg"
+      variant={options.early ? 'outline' : 'default'}
+      className="self-start"
+      disabled={!online || busy || options.disabled} onClick={() => advance(action)}
+    >
       {label}
     </Button>
   )
@@ -91,8 +109,27 @@ export function Progress({ room, host, online, send, likes, deadline }: HostProp
             いいね <b className="text-2xl tabular-nums">{likes}</b>
           </p>
         </div>
-        <AnswerMessage text={presenting.text} />
-        {presenting.closing ? <p>集計しています…</p> : last ? next('result', '結果を出す') : next('next', '次の回答へ')}
+        <AnswerMessage text={presenting.text ?? ''} />
+        <p role="status" className={onAir ? 'font-bold' : 'text-muted-foreground'}>
+          {onAir ? '大画面で出している途中です…' : '出し終わりました。参加者のスマホにも本文が出ています。'}
+        </p>
+        {presenting.closing ? (
+          <p>集計しています…</p>
+        ) : (
+          next(last ? 'result' : 'next', `${onAir ? '途中で切り上げて、' : ''}${last ? '結果を出す' : '次の回答へ'}`, {
+            early: onAir,
+            disabled: locked,
+          })
+        )}
+      </>
+    )
+  } else if (onAir) {
+    body = (
+      <>
+        <p role="status">
+          大画面で{phase === 'final' ? '総合結果' : '結果'}を発表しています。終わると、ここと参加者のスマホにも出ます。
+        </p>
+        {next('skip', '演出をとばす', { early: true })}
       </>
     )
   } else if (phase === 'result') {

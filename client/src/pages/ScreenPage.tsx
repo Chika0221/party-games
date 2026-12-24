@@ -1,12 +1,12 @@
 import type { RoomState } from '../../../shared/protocol.ts'
 import { ConnectionBanner, EndedPage, HomeLink, Notice, Page } from '../components/layout.tsx'
-import { useRoomConnection } from '../lib/connection.ts'
+import { useRoomConnection, type ShowClock } from '../lib/connection.ts'
 import { ChatStage } from './screen/ChatStage.tsx'
 import { Lobby } from './screen/Lobby.tsx'
 import { FinalStage, ResultStage } from './screen/results.tsx'
 
 export function ScreenPage({ code }: { code: string }) {
-  const { online, ended, room, likes, deadline, retry } = useRoomConnection({ code, role: 'screen' })
+  const { online, ended, room, likes, deadline, show, retry } = useRoomConnection({ code, role: 'screen' })
 
   if (ended === 'room_not_found' && !room) {
     return (
@@ -20,14 +20,14 @@ export function ScreenPage({ code }: { code: string }) {
   return (
     <>
       <ConnectionBanner online={online} />
-      {room && <Stage room={room} likes={likes} deadline={deadline} />}
+      {room && show && <Stage room={room} likes={likes} deadline={deadline} show={show} />}
     </>
   )
 }
 
-function Stage({ room, likes, deadline }: { room: RoomState; likes: number; deadline: number | null }) {
+function Stage({ room, likes, deadline, show }: { room: RoomState; likes: number; deadline: number | null; show: ShowClock }) {
   if (room.phase === 'lobby') return <Lobby room={room} />
-  if (room.phase === 'final') return <FinalStage room={room} />
-  if (room.phase === 'result' && room.result && room.result.length > 0) return <ResultStage room={room} />
-  return <ChatStage room={room} likes={likes} deadline={deadline} />
+  if (room.phase === 'final') return <FinalStage room={room} show={show} />
+  if (room.phase === 'result' && room.result && room.result.length > 0) return <ResultStage room={room} show={show} />
+  return <ChatStage room={room} likes={likes} deadline={deadline} show={show} />
 }

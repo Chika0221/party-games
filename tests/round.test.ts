@@ -25,7 +25,7 @@ import { rankDescending, scoreRound } from '../server/game/scoring.ts'
 import { toHostState, toRoomState, toScreenState, toSelfState } from '../server/game/views.ts'
 import { nameKey, normalizeAnswer, normalizeQuestion } from '../shared/rules.ts'
 
-const timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000 }
+const timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000, showScale: 0 }
 const OK = { ok: true }
 const rejected = (error: string) => ({ ok: false, error })
 

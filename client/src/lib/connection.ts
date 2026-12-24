@@ -78,6 +78,29 @@ function nextDeadline(previous: Deadline | null, state: RoomState): Deadline | n
   return { step: state.step, at: previous?.step === state.step ? Math.min(previous.at, at) : at }
 }
 
+/** 大画面の演出の進み具合。時刻は performance.now() でのもの */
+export interface ShowClock {
+  key: string
+  /** 終わったあとに開いた画面では -Infinity */
+  startedAt: number
+  /** 終わったか、とばされたことが届いた時刻 */
+  doneAt: number | null
+}
+
+/** 途中で開いたり、つなぎ直したりしても、届いた経過時間に合わせて続きから進める */
+function nextShow(previous: ShowClock | null, state: RoomState): ShowClock {
+  const key = [state.phase, state.round?.id, state.presenting?.answerId].join(':')
+  const same = previous?.key === key ? previous : null
+  const now = performance.now()
+  if (state.showElapsedMs === undefined) {
+    if (same) return same.doneAt === null ? { ...same, doneAt: now } : same
+    return { key, startedAt: -Infinity, doneAt: now }
+  }
+  // 通信の遅れの分だけ遅い時刻になるので、いちばん早い値を使う
+  const startedAt = now - state.showElapsedMs
+  return { key, startedAt: same ? Math.min(same.startedAt, startedAt) : startedAt, doneAt: null }
+}
+
 /** ルームとの接続を保つ。切れたら自動でつなぎ直し、同じトークンで復帰する */
 export function useRoomConnection(input: { code: string; role: Role; token?: string }) {
   const { code, role, token } = input
@@ -90,6 +113,7 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
   const [host, setHost] = useState<HostState | null>(null)
   const [likeTotal, setLikeTotal] = useState<LikeTotal | null>(null)
   const [deadline, setDeadline] = useState<Deadline | null>(null)
+  const [show, setShow] = useState<ShowClock | null>(null)
 
   useEffect(() => {
     const socket = openSocket()
@@ -122,6 +146,7 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
     socket.on('room:state', (state) => {
       setRoom(state)
       setDeadline((previous) => nextDeadline(previous, state))
+      setShow((previous) => nextShow(previous, state))
     })
     socket.on('like:total', setLikeTotal)
     socket.on('self:state', setSelf)
@@ -152,7 +177,7 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
   const presenting = room?.presenting
   // 「いいね」の合計は、全体の状態より頻繁に届く
   const likes = presenting && likeTotal?.answerId === presenting.answerId ? likeTotal.total : (presenting?.likes ?? 0)
-  return { online, ended, room, self, host, likes, deadline: deadline?.at ?? null, send, retry }
+  return { online, ended, room, self, host, likes, deadline: deadline?.at ?? null, show, send, retry }
 }
 
 export function errorMessage(error: RequestError): string {

@@ -6,19 +6,38 @@ import type {
   LikeTotal,
   PresentingState,
   ResultAnswer,
+  Role,
   RoomState,
   SelfState,
 } from '../../shared/protocol.ts'
 import { MAX_PARTICIPANTS, MAX_UNUSED_QUESTIONS } from '../../shared/rules.ts'
 import type { Participant, Room } from './room.ts'
-import { answerOf, currentAnswer, unusedQuestionCount, type Answer, type Round } from './round.ts'
-import { rankDescending, totalLikes } from './scoring.ts'
+import {
+  answerOf,
+  currentAnswer,
+  rankedScorers,
+  rankParticipants,
+  unusedQuestionCount,
+  type Answer,
+  type Round,
+} from './round.ts'
+import { totalLikes } from './scoring.ts'
 
 /** 総合結果で全員に見せる人数 */
 const RANKING_SIZE = 10
 
-export function toRoomState(room: Room, now: number): RoomState {
+/** 大画面で結果を発表している途中か。終わるまで、参加者と司会には結果が分かる値を送らない */
+const isRevealing = ({ phase, showEndsAt }: Room) => (phase === 'result' || phase === 'final') && showEndsAt !== null
+
+/** 発表の途中は、今のラウンドの得点を足す前の合計点にする */
+function visibleScore(room: Room, { id, score }: Participant): number {
+  const hidden = room.phase === 'result' && isRevealing(room) ? (room.round?.score?.points.get(id) ?? 0) : 0
+  return score - hidden
+}
+
+export function toRoomState(room: Room, now: number, role: Role = 'participant'): RoomState {
   const { round, phase } = room
+  const showResult = role === 'screen' || !isRevealing(room)
   const state: RoomState = {
     code: room.code,
     phase,
@@ -26,7 +45,8 @@ export function toRoomState(room: Room, now: number): RoomState {
     participantCount: room.participants.size,
     maxParticipants: MAX_PARTICIPANTS,
   }
-  if (phase === 'final') state.ranking = toRanking(room)
+  if (room.showEndsAt !== null) state.showElapsedMs = Math.max(0, now - room.showStartedAt)
+  if (phase === 'final' && showResult) state.ranking = toRanking(room)
   if (!round || phase === 'final') return state
 
   state.round = { id: round.id, number: round.number, question: round.question }
@@ -36,17 +56,17 @@ export function toRoomState(room: Room, now: number): RoomState {
   if (phase === 'answering' || phase === 'checking') {
     state.slots = { total: round.slots, left: Math.max(0, round.slots - round.answers.length) }
   }
-  if (phase === 'presenting') state.presenting = toPresenting(room, round)
-  if (phase === 'result') state.result = toResult(room, round)
+  if (phase === 'presenting') state.presenting = toPresenting(room, round, role)
+  if (phase === 'result' && showResult) state.result = toResult(room, round)
   return state
 }
 
-function toPresenting(room: Room, round: Round): PresentingState | undefined {
+function toPresenting(room: Room, round: Round, role: Role): PresentingState | undefined {
   const answer = currentAnswer(room)
   return (
     answer && {
       answerId: answer.id,
-      text: answer.text,
+      ...((role !== 'participant' || room.showEndsAt === null) && { text: answer.text }),
       position: round.position + 1,
       count: round.presented.length,
       likes: totalLikes(answer),
@@ -64,17 +84,14 @@ function toResult(room: Room, round: Round): ResultAnswer[] {
   })
 }
 
-const rankParticipants = (room: Room) => rankDescending([...room.participants.values()], (p) => p.score)
-
 function toRanking(room: Room): RoomState['ranking'] {
-  return rankParticipants(room)
-    .filter(({ item }) => item.score > 0)
+  return rankedScorers(room)
     .slice(0, RANKING_SIZE)
     .map(({ item, rank }) => ({ name: item.name, score: item.score, rank }))
 }
 
 export function toScreenState(room: Room, now: number): RoomState {
-  const state = toRoomState(room, now)
+  const state = toRoomState(room, now, 'screen')
   if (room.phase === 'lobby') state.participants = [...room.participants.values()].map(({ id, name }) => ({ id, name }))
   return state
 }
@@ -82,11 +99,11 @@ export function toScreenState(room: Room, now: number): RoomState {
 export function toHostState(room: Room): HostState {
   const { round, phase } = room
   const state: HostState = {
-    participants: [...room.participants.values()].map(({ id, name, connectionId, score }) => ({
-      id,
-      name,
-      connected: connectionId !== null,
-      score,
+    participants: [...room.participants.values()].map((p) => ({
+      id: p.id,
+      name: p.name,
+      connected: p.connectionId !== null,
+      score: visibleScore(room, p),
     })),
     questions: room.questions.map(({ id, text, authorId }) => ({
       id,
@@ -96,7 +113,7 @@ export function toHostState(room: Room): HostState {
     })),
   }
   // 司会の画面が投影されても誰の回答か分からないよう、結果が出るまでは名前を送らず、受け付け順にも並べない
-  if (round && (phase === 'checking' || phase === 'result')) {
+  if (round && (phase === 'checking' || (phase === 'result' && !isRevealing(room)))) {
     state.answers = round.answers
       .map(({ id, text, excluded, authorId }) => ({
         id,
@@ -111,14 +128,14 @@ export function toHostState(room: Room): HostState {
 
 export function toSelfState(room: Room, participant: Participant): SelfState {
   const { round, phase } = room
-  const { id, name, score } = participant
+  const { id, name } = participant
   return {
     id,
     name,
-    score,
+    score: visibleScore(room, participant),
     questionsLeft: Math.max(0, MAX_UNUSED_QUESTIONS - unusedQuestionCount(room, id)),
     round: round && toSelfRound(room, round, id),
-    rank: phase === 'final' ? (rankParticipants(room).find(({ item }) => item.id === id)?.rank ?? null) : null,
+    rank: phase === 'final' && !isRevealing(room) ? (rankParticipants(room).find(({ item }) => item.id === id)?.rank ?? null) : null,
   }
 }
 
@@ -132,7 +149,7 @@ function toSelfRound(room: Room, round: Round, id: string): SelfState['round'] {
     side: answer ? 'ai' : undecided ? 'undecided' : 'human',
     answer: answer ? { id: answer.id, text: answer.text, turn: turnOf(room, round, answer) } : null,
     likes: current && !answer ? { answerId: current.id, count: current.likes.get(id) ?? 0 } : null,
-    points: round.score ? (round.score.points.get(id) ?? 0) : null,
+    points: round.score && !isRevealing(room) ? (round.score.points.get(id) ?? 0) : null,
   }
 }
 

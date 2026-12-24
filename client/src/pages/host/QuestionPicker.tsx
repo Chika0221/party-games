@@ -14,7 +14,8 @@ export function QuestionPicker({ room, host, online, send }: HostProps) {
   const { busy, error, run } = useAction()
   const [draft, setDraft] = useState('')
   const ownText = normalizeQuestion(draft)
-  const enoughPlayers = host.participants.filter((p) => p.connected).length >= MIN_PLAYERS
+  const connected = host.participants.filter((p) => p.connected).length
+  const enoughPlayers = connected >= MIN_PLAYERS
   const canStart = online && !busy && enoughPlayers
   const posted = host.questions.filter((q) => !q.preset)
   const presets = host.questions.filter((q) => q.preset)
@@ -50,7 +51,15 @@ export function QuestionPicker({ room, host, online, send }: HostProps) {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold">{room.phase === 'lobby' ? '最初の質問を選ぶ' : '次の質問を選ぶ'}</h2>
-        {!enoughPlayers && <p>接続中の参加者が{MIN_PLAYERS}人以上になると始められます。</p>}
+        {enoughPlayers ? (
+          <p>「この質問を出す」を押すと、約10秒後に参加者のスマホで回答が始まります。</p>
+        ) : (
+          <p role="status" className="rounded-xl bg-human px-4 py-3">
+            <b>あと{MIN_PLAYERS - connected}人参加すると始められます。</b>
+            <br />
+            今つながっている参加者は{connected}人です。司会と大画面は人数に入りません。
+          </p>
+        )}
       </div>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-col gap-2">

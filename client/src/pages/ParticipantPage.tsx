@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { RoomState, SelfState } from '../../../shared/protocol.ts'
+import { MIN_PLAYERS } from '../../../shared/rules.ts'
 import { AnswerMessage, DISCLAIMER, LookAtScreen, QuestionMessage } from '../components/chat.tsx'
 import { Countdown } from '../components/Countdown.tsx'
 import { ConnectionBanner, EndedPage, Page } from '../components/layout.tsx'
@@ -117,7 +118,12 @@ function PhaseView(props: {
       <>
         <section role="status" className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">参加できました</h1>
-          <p className="leading-relaxed">司会が始めるまで、この画面を開いたままお待ちください。</p>
+          <p className="leading-relaxed">
+            {room.participantCount < MIN_PLAYERS
+              ? `あと${MIN_PLAYERS - room.participantCount}人参加すると始められます。`
+              : '司会が質問を選ぶと、ここに回答の入力欄が出ます。'}
+            この画面を開いたままお待ちください。
+          </p>
           <p>
             参加人数 <span className="text-2xl font-bold tabular-nums">{room.participantCount}</span> / {room.maxParticipants}人
           </p>

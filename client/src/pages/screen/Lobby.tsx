@@ -1,5 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react'
 import type { RoomState } from '../../../../shared/protocol.ts'
+import { MIN_PLAYERS } from '../../../../shared/rules.ts'
 import { DISCLAIMER } from '../../components/chat.tsx'
 
 const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
@@ -31,7 +32,12 @@ export function Lobby({ room }: { room: RoomState }) {
           参加者 <span className="text-[1.6em]">{room.participantCount}</span> / {room.maxParticipants}人
         </h2>
         <ParticipantNames names={room.participants ?? []} />
-        <p className="mt-auto text-[clamp(0.9rem,1.2vw,2rem)] text-muted-foreground">{DISCLAIMER}</p>
+        <p className="mt-auto text-[clamp(1.125rem,1.8vw,3rem)] font-bold">
+          {room.participantCount < MIN_PLAYERS
+            ? `あと${MIN_PLAYERS - room.participantCount}人参加すると始められます`
+            : '司会が質問を選ぶと始まります'}
+        </p>
+        <p className="text-[clamp(0.9rem,1.2vw,2rem)] text-muted-foreground">{DISCLAIMER}</p>
       </section>
     </main>
   )

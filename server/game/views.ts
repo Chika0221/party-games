@@ -92,6 +92,7 @@ function toRanking(room: Room): RoomState['ranking'] {
 
 export function toScreenState(room: Room, now: number): RoomState {
   const state = toRoomState(room, now, 'screen')
+  state.sound = room.sound
   if (room.phase === 'lobby') state.participants = [...room.participants.values()].map(({ id, name }) => ({ id, name }))
   return state
 }
@@ -111,6 +112,7 @@ export function toHostState(room: Room): HostState {
       preset: authorId === null,
       author: authorId === null ? null : authorName(room, authorId),
     })),
+    sound: { ...room.sound, screens: room.screenConnectionIds.size, audible: room.audibleScreenIds.size },
   }
   // 司会の画面が投影されても誰の回答か分からないよう、結果が出るまでは名前を送らず、受け付け順にも並べない
   if (round && (phase === 'checking' || (phase === 'result' && !isRevealing(room)))) {

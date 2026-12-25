@@ -6,7 +6,7 @@
 
 ## 遊び方
 
-1. 司会がルームを作り、「大画面を開く」で QR コードを映す
+1. 司会がルームを作り、「大画面を開く」で QR コードを映す。効果音を使うなら、大画面で「音を出す」を押す
 2. 参加者がスマホで入り、「AIに聞きたいこと」を投稿する
 3. 接続中の参加者が2人以上になったら、司会が質問を選ぶ。10秒後に回答が始まる
 4. 60秒以内に答えた人がAI側（先着で、参加者の半分・最大8人）、ほかの人は人間側になる
@@ -55,6 +55,12 @@ QR コードには、大画面を開いた URL のアドレスが入ります。
 
 流れるハートの数は `client/src/pages/screen/LikeStream.tsx`、紙吹雪は `Confetti.tsx` で変えられます。端末で「視差効果を減らす」などの設定をしていると、動きを控え、同じ内容を同じ順で出します。
 
+## 効果音
+
+音は大画面だけで鳴ります。ブラウザの制限で、大画面を開くか再読み込みするたびに、一度「音を出す」を押す必要があります。そのあとは、司会の画面の「大画面の音」で消音と音量を変えられます。
+
+鳴らす時刻は `client/src/pages/screen/soundPlan.ts`、音ごとの大きさは `soundPlayer.ts` の `GAINS` で変えられます。演出の時間割に合わせて鳴るので、`shared/timeline.ts` を直せば音もついてきます。素材はすべて CC0 で、出どころは [CREDITS.md](client/src/assets/sounds/CREDITS.md) にあります。
+
 ## 大勢で遊ぶ様子を試す
 
 自動で動く参加者（ボット）をルームに入れられます。サーバーを起動してルームを作ってから、別のターミナルで実行します。
@@ -90,7 +96,8 @@ npm run load -- http://localhost:3000
 | `server/realtime.ts` | Socket.IO の受信値の検証と配信 |
 | `server/app.ts` | 画面の配信、`/healthz` |
 | `client/src/` | 画面（React + Tailwind CSS） |
-| `client/src/pages/screen/` | 大画面。1文字ずつの表示、ハート、結果発表 |
+| `client/src/pages/screen/` | 大画面。1文字ずつの表示、ハート、結果発表、効果音 |
+| `client/src/assets/sounds/` | 効果音の素材と、その出どころ |
 | `client/src/components/ui/` | [shadcn/ui](https://ui.shadcn.com/) の部品。`npx shadcn@latest add <部品名>` で足す |
 | `tests/` | 規則の単体テストと、サーバーにつなぐ結合テスト |
 | `scripts/load.ts` | 負荷の確認 |

@@ -4,9 +4,10 @@ import { useRoomConnection, type ShowClock } from '../lib/connection.ts'
 import { ChatStage } from './screen/ChatStage.tsx'
 import { Lobby } from './screen/Lobby.tsx'
 import { FinalStage, ResultStage } from './screen/results.tsx'
+import { ScreenSound } from './screen/ScreenSound.tsx'
 
 export function ScreenPage({ code }: { code: string }) {
-  const { online, ended, room, likes, deadline, show, retry } = useRoomConnection({ code, role: 'screen' })
+  const { online, ended, room, likes, deadline, show, send, retry } = useRoomConnection({ code, role: 'screen' })
 
   if (ended === 'room_not_found' && !room) {
     return (
@@ -21,6 +22,7 @@ export function ScreenPage({ code }: { code: string }) {
     <>
       <ConnectionBanner online={online} />
       {room && show && <Stage room={room} likes={likes} deadline={deadline} show={show} />}
+      {room && show && <ScreenSound room={room} likes={likes} deadline={deadline} show={show} online={online} send={send} />}
     </>
   )
 }

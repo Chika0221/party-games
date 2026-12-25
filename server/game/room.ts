@@ -1,7 +1,7 @@
 // 1つのルームの状態と、出入りの規則。通信・時計・乱数には依存せず、必要な値は引数で受け取る。
 
-import type { ErrorCode, Phase } from '../../shared/protocol.ts'
-import { MAX_PARTICIPANTS, nameKey, normalizeName } from '../../shared/rules.ts'
+import type { ErrorCode, Phase, SoundSettings } from '../../shared/protocol.ts'
+import { DEFAULT_VOLUME, MAX_PARTICIPANTS, nameKey, normalizeName } from '../../shared/rules.ts'
 import { PRESET_QUESTIONS } from './presetQuestions.ts'
 import type { Question, Round } from './round.ts'
 
@@ -39,6 +39,10 @@ export interface Room {
   kickedTokens: Set<string>
   hostConnectionId: string | null
   screenConnectionIds: Set<string>
+  /** 大画面のうち、音を出せる状態のもの */
+  audibleScreenIds: Set<string>
+  /** 効果音の設定。段階が変わっても、新しいゲームでも残す */
+  sound: SoundSettings
   /** 最後に操作や接続の変化があった時刻（ミリ秒） */
   lastActiveAt: number
 }
@@ -70,6 +74,8 @@ export function createRoom(input: { code: string; hostToken: string; now: number
     kickedTokens: new Set(),
     hostConnectionId: null,
     screenConnectionIds: new Set(),
+    audibleScreenIds: new Set(),
+    sound: { muted: false, volume: DEFAULT_VOLUME },
     lastActiveAt: input.now,
   }
 }
@@ -109,8 +115,27 @@ export function attachHost(room: Room, token: unknown, connectionId: string): At
   return { ok: true, previous }
 }
 
+/** 効果音の設定を変える。送られた項目だけを変え、1つでもおかしければ何も変えない */
+export function setSound(room: Room, input: { muted?: unknown; volume?: unknown }): { ok: true } | Rejected {
+  const { muted = room.sound.muted, volume = room.sound.volume } = input
+  const validVolume = typeof volume === 'number' && Number.isInteger(volume) && volume >= 0 && volume <= 100
+  if (typeof muted !== 'boolean' || !validVolume) return { ok: false, error: 'invalid_request' }
+  room.sound = { muted, volume }
+  return { ok: true }
+}
+
+/** 大画面で音を出せるようになったか、止めたかを記録する */
+export function setScreenAudible(room: Room, connectionId: string, enabled: unknown): { ok: true } | Rejected {
+  if (typeof enabled !== 'boolean') return { ok: false, error: 'invalid_request' }
+  if (!room.screenConnectionIds.has(connectionId)) return { ok: false, error: 'forbidden' }
+  if (enabled) room.audibleScreenIds.add(connectionId)
+  else room.audibleScreenIds.delete(connectionId)
+  return { ok: true }
+}
+
 /** 切断を記録する。つなぎ替え済みの古い接続なら何も変えずに false を返す */
 export function detach(room: Room, connectionId: string): boolean {
+  room.audibleScreenIds.delete(connectionId)
   if (room.screenConnectionIds.delete(connectionId)) return true
   if (room.hostConnectionId === connectionId) {
     room.hostConnectionId = null

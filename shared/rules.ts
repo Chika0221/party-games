@@ -12,6 +12,8 @@ export const MAX_UNUSED_QUESTIONS = 3
 export const MAX_LIKES = 10
 /** 端末が「いいね」をまとめて送る間隔 */
 export const LIKE_SEND_INTERVAL_MS = 250
+/** 効果音の最初の音量（0〜100） */
+export const DEFAULT_VOLUME = 70
 export const MIN_PLAYERS = 2
 export const ROOM_CODE_LENGTH = 6
 /** 見間違えやすい 0/O, 1/I/L, 2/Z, 5/S, 8/B を除いた文字 */

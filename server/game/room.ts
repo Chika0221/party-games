@@ -1,7 +1,9 @@
-// 1つのルームの状態と規則。通信・時計・乱数には依存せず、必要な値は引数で受け取る。
+// 1つのルームの状態と、出入りの規則。通信・時計・乱数には依存せず、必要な値は引数で受け取る。
 
-import type { ErrorCode, HostState, Phase, RoomState, SelfState } from '../../shared/protocol.ts'
-import { MAX_PARTICIPANTS, normalizeName } from '../../shared/rules.ts'
+import type { ErrorCode, Phase } from '../../shared/protocol.ts'
+import { MAX_PARTICIPANTS, nameKey, normalizeName } from '../../shared/rules.ts'
+import { PRESET_QUESTIONS } from './presetQuestions.ts'
+import type { Question, Round } from './round.ts'
 
 export interface Participant {
   /** ほかの人に見せてよい ID */
@@ -10,12 +12,24 @@ export interface Participant {
   token: string
   name: string
   connectionId: string | null
+  /** 今のゲームの合計点 */
+  score: number
 }
 
 export interface Room {
   code: string
   hostToken: string
   phase: Phase
+  /** 今の段階が自動で終わる時刻（ミリ秒）。司会の操作を待つ段階では null */
+  endsAt: number | null
+  /** 進行のたびに増える番号 */
+  step: number
+  /** 未使用の質問。使ったものと消したものは取り除く */
+  questions: Question[]
+  round: Round | null
+  /** 今のゲームで始めたラウンドの数 */
+  roundCount: number
+  lastRoundId: number
   /** 参加順。キーは公開用 ID */
   participants: Map<string, Participant>
   kickedTokens: Set<string>
@@ -40,6 +54,12 @@ export function createRoom(input: { code: string; hostToken: string; now: number
     code: input.code,
     hostToken: input.hostToken,
     phase: 'lobby',
+    endsAt: null,
+    step: 0,
+    questions: PRESET_QUESTIONS.map((text, i) => ({ id: `preset-${i + 1}`, text, authorId: null })),
+    round: null,
+    roundCount: 0,
+    lastRoundId: 0,
     participants: new Map(),
     kickedTokens: new Set(),
     hostConnectionId: null,
@@ -54,8 +74,11 @@ export function addParticipant(
 ): { ok: true; participant: Participant } | Rejected {
   const name = normalizeName(input.name)
   if (name === null) return { ok: false, error: 'invalid_name' }
+  const key = nameKey(name)
+  // 切断中の人の名前も使用中として扱う
+  if ([...room.participants.values()].some((p) => nameKey(p.name) === key)) return { ok: false, error: 'name_taken' }
   if (room.participants.size >= MAX_PARTICIPANTS) return { ok: false, error: 'room_full' }
-  const participant = { id: input.id, token: input.token, name, connectionId: input.connectionId }
+  const participant = { id: input.id, token: input.token, name, connectionId: input.connectionId, score: 0 }
   room.participants.set(participant.id, participant)
   return { ok: true, participant }
 }
@@ -96,12 +119,19 @@ export function detach(room: Room, connectionId: string): boolean {
   return false
 }
 
-/** 参加者を退出させる。同じトークンでは戻れなくなる */
+/**
+ * 参加者を退出させる。同じトークンでは戻れなくなる。
+ * 未使用の質問は消す。回答は、発表が始まる前なら消し、始まったあとは順番と集計が崩れないように残す。
+ */
 export function kickParticipant(room: Room, participantId: string): Participant | null {
   const participant = room.participants.get(participantId)
   if (!participant) return null
   room.participants.delete(participantId)
   room.kickedTokens.add(participant.token)
+  room.questions = room.questions.filter((q) => q.authorId !== participantId)
+  if (room.round && (room.phase === 'answering' || room.phase === 'checking')) {
+    room.round.answers = room.round.answers.filter((a) => a.authorId !== participantId)
+  }
   return participant
 }
 
@@ -110,36 +140,4 @@ export function connectionIds(room: Room): string[] {
   if (room.hostConnectionId) ids.push(room.hostConnectionId)
   for (const p of room.participants.values()) if (p.connectionId) ids.push(p.connectionId)
   return ids
-}
-
-// 端末に送る内容は、秘密の値が混ざらないよう項目を1つずつ選んで組み立てる。
-
-export function toRoomState(room: Room): RoomState {
-  return {
-    code: room.code,
-    phase: room.phase,
-    participantCount: room.participants.size,
-    maxParticipants: MAX_PARTICIPANTS,
-  }
-}
-
-export function toScreenState(room: Room): RoomState {
-  return {
-    ...toRoomState(room),
-    participants: [...room.participants.values()].map(({ id, name }) => ({ id, name })),
-  }
-}
-
-export function toHostState(room: Room): HostState {
-  return {
-    participants: [...room.participants.values()].map(({ id, name, connectionId }) => ({
-      id,
-      name,
-      connected: connectionId !== null,
-    })),
-  }
-}
-
-export function toSelfState({ id, name }: Participant): SelfState {
-  return { id, name }
 }

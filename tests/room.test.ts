@@ -7,11 +7,9 @@ import {
   detach,
   kickParticipant,
   resumeParticipant,
-  toHostState,
-  toRoomState,
-  toScreenState,
 } from '../server/game/room.ts'
 import { EMPTY_ROOM_TTL_MS, IDLE_ROOM_TTL_MS, RoomStore } from '../server/game/roomStore.ts'
+import { toHostState, toRoomState, toScreenState } from '../server/game/views.ts'
 import { MAX_PARTICIPANTS, normalizeName, normalizeRoomCode } from '../shared/rules.ts'
 
 const newRoom = () => createRoom({ code: 'ACDEFG', hostToken: 'host-secret', now: 0 })
@@ -87,9 +85,9 @@ test('司会はトークンが一致したときだけ入れる', () => {
 test('配信する内容に秘密の値と接続 ID が入らない', () => {
   const room = newRoom()
   add(room, 1)
-  const sent = JSON.stringify([toRoomState(room), toScreenState(room), toHostState(room)])
+  const sent = JSON.stringify([toRoomState(room, 0), toScreenState(room, 0), toHostState(room)])
   assert.doesNotMatch(sent, /secret|conn-/)
-  assert.equal(toRoomState(room).participants, undefined)
+  assert.equal(toRoomState(room, 0).participants, undefined)
 })
 
 test('ルーム数に上限があり、コードが重なったら作り直す', () => {

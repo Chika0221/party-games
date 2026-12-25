@@ -2,9 +2,24 @@
 
 export const MAX_PARTICIPANTS = 50
 export const MAX_NAME_LENGTH = 20
+/** 質問と回答の文字数の上限 */
+export const MAX_TEXT_LENGTH = 100
+/** 改行だけで大画面からあふれないようにする */
+export const MAX_ANSWER_LINES = 5
+/** 1人が持てる、まだ使われていない投稿の数 */
+export const MAX_UNUSED_QUESTIONS = 3
+/** 1人が1つの回答に入れられる「いいね」の数 */
+export const MAX_LIKES = 10
+/** 端末が「いいね」をまとめて送る間隔 */
+export const LIKE_SEND_INTERVAL_MS = 250
+export const MIN_PLAYERS = 3
 export const ROOM_CODE_LENGTH = 6
 /** 見間違えやすい 0/O, 1/I/L, 2/Z, 5/S, 8/B を除いた文字 */
 export const ROOM_CODE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY34679'
+
+/** 文字の並ぶ向きを変える制御文字。ほかの表示まで崩すので取り除く */
+const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/g
+const HAS_VISIBLE = /[^\p{C}\p{Z}\p{M}]/u
 
 /** 正しい形ならルームコードを大文字で返し、そうでなければ null を返す */
 export function normalizeRoomCode(value: unknown): string | null {
@@ -18,11 +33,39 @@ export function normalizeRoomCode(value: unknown): string | null {
 /** 使える名前なら整えて返し、空・長すぎ・目に見える文字がないときは null を返す */
 export function normalizeName(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 500) return null
-  const name = value
-    // 文字の並ぶ向きを変える制御文字は、ほかの表示まで崩すので取り除く
-    .replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+  const name = cleanLine(value)
+  return HAS_VISIBLE.test(name) && countChars(name) <= MAX_NAME_LENGTH ? name : null
+}
+
+/** 同じ名前かどうかを比べるための形。全角と半角、大文字と小文字、見えない文字の違いを無視する */
+export function nameKey(name: string): string {
+  return name.normalize('NFKC').toLowerCase().normalize('NFKC').replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()
+}
+
+export const countChars = (text: string) => [...text].length
+
+/** 使える質問なら1行に整えて返し、空か長すぎれば null を返す */
+export function normalizeQuestion(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 1000) return null
+  return checkText(cleanLine(value))
+}
+
+/** 使える回答なら整えて返す。改行は残すが、空の行と多すぎる改行は詰める */
+export function normalizeAnswer(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 1000) return null
+  const lines = value.split(/\r\n|[\r\n]/).map(cleanLine).filter(Boolean)
+  return checkText(
+    [...lines.slice(0, MAX_ANSWER_LINES - 1), lines.slice(MAX_ANSWER_LINES - 1).join(' ')].filter(Boolean).join('\n'),
+  )
+}
+
+function cleanLine(value: string): string {
+  return value
+    .replace(BIDI_CONTROLS, '')
     .replace(/[\p{Cc}\s]+/gu, ' ')
     .trim()
-  if (!/[^\p{C}\p{Z}\p{M}]/u.test(name)) return null
-  return [...name].length <= MAX_NAME_LENGTH ? name : null
+}
+
+function checkText(text: string): string | null {
+  return HAS_VISIBLE.test(text) && countChars(text) <= MAX_TEXT_LENGTH ? text : null
 }

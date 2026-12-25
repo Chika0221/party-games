@@ -1,8 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { RoomState, SelfState } from '../../../shared/protocol.ts'
+import { AnswerMessage, DISCLAIMER, QuestionMessage } from '../components/chat.tsx'
+import { Countdown } from '../components/Countdown.tsx'
+import { ConnectionBanner, EndedPage, Page } from '../components/layout.tsx'
 import { NameForm } from '../components/NameForm.tsx'
-import { Button, ConnectionBanner, HomeLink, Notice, Page, RoomLostNotice } from '../components/ui.tsx'
-import { useRoomConnection } from '../lib/connection.ts'
+import { QuestionForm } from '../components/QuestionForm.tsx'
+import { Button } from '../components/ui/button.tsx'
+import { useRoomConnection, type SendRequest } from '../lib/connection.ts'
 import { loadToken, removeToken, saveToken } from '../lib/tokens.ts'
+import { AnswerForm } from './participant/AnswerForm.tsx'
+import { LikeButton } from './participant/LikeButton.tsx'
+import { FinalView, ResultView } from './participant/results.tsx'
 
 export function ParticipantPage({ code }: { code: string }) {
   const [token, setToken] = useState(() => loadToken('participant', code))
@@ -29,7 +37,13 @@ export function ParticipantPage({ code }: { code: string }) {
 }
 
 function JoinedView({ code, token, onForget }: { code: string; token: string; onForget: () => void }) {
-  const { online, ended, room, self, retry } = useRoomConnection({ code, role: 'participant', token })
+  const { online, ended, room, self, likes, deadline, send, retry } = useRoomConnection({
+    code,
+    role: 'participant',
+    token,
+  })
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState({ round: 0, text: '' })
 
   useEffect(() => {
     // replaced は別の画面で続いているので、トークンを残す
@@ -37,49 +51,214 @@ function JoinedView({ code, token, onForget }: { code: string; token: string; on
     if (ended === 'invalid_token') onForget()
   }, [ended, code, onForget])
 
-  if (ended === 'replaced') {
+  if (ended) return <EndedPage reason={ended} onRetry={retry} />
+  if (!room || !self) {
     return (
       <Page>
-        <Notice title="別の画面で開かれました">この画面での接続は終わりました。</Notice>
-        <Button onClick={retry}>この画面で続ける</Button>
+        <ConnectionBanner online={online} />
       </Page>
     )
   }
-  if (ended === 'kicked') {
-    return (
-      <Page>
-        <Notice title="ルームから退出しました">司会が退出の操作をしました。</Notice>
-        <HomeLink />
-      </Page>
-    )
+
+  const roundId = room.round?.id ?? 0
+  const answerDraft = {
+    text: answer.round === roundId ? answer.text : '',
+    setText: (text: string) => setAnswer({ round: roundId, text }),
   }
-  if (ended) {
-    return (
-      <Page>
-        {ended === 'room_not_found' ? (
-          <RoomLostNotice />
-        ) : (
-          <Notice title="ルームが終了しました">長い間使われなかったため、ルームを片付けました。</Notice>
-        )}
-        <HomeLink />
-      </Page>
-    )
-  }
+  const questionForm = (
+    <QuestionForm
+      draft={{ text: question, setText: setQuestion }}
+      left={self.questionsLeft}
+      online={online}
+      send={send}
+    />
+  )
+
   return (
-    <Page>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 pt-4 pb-6">
       <ConnectionBanner online={online} />
-      {room && self && (
-        <>
-          <section role="status" className="flex flex-col gap-2 pt-6">
-            <h1 className="text-2xl font-bold">参加できました</h1>
-            <p className="text-xl break-words">{self.name} さん</p>
-          </section>
+      <header className="flex items-baseline justify-between gap-3 border-b pb-3 text-sm">
+        <span className="min-w-0 font-bold break-words">{self.name}</span>
+        <span className="shrink-0 tabular-nums">合計 {self.score}点</span>
+      </header>
+      <PhaseView
+        room={room}
+        self={self}
+        likes={likes}
+        deadline={deadline}
+        online={online}
+        send={send}
+        answerDraft={answerDraft}
+        questionForm={questionForm}
+      />
+      <p className="mt-auto pt-4 text-center text-xs text-balance text-muted-foreground">{DISCLAIMER}</p>
+    </main>
+  )
+}
+
+function PhaseView(props: {
+  room: RoomState
+  self: SelfState
+  likes: number
+  deadline: number | null
+  online: boolean
+  send: SendRequest
+  answerDraft: { text: string; setText: (text: string) => void }
+  questionForm: ReactNode
+}) {
+  const { room, self, likes, deadline, online, send, answerDraft, questionForm } = props
+  const { round } = room
+  // 全体の状態と自分の状態は別々に届くので、ラウンドが食い違う間は自分の状態を使わない
+  const mine = self.round?.id === round?.id ? self.round : null
+
+  if (room.phase === 'final') return <FinalView room={room} self={self} />
+  if (room.phase === 'lobby' || !round) {
+    return (
+      <>
+        <section role="status" className="flex flex-col gap-2">
+          <h1 className="text-2xl font-bold">参加できました</h1>
           <p className="leading-relaxed">司会が始めるまで、この画面を開いたままお待ちください。</p>
           <p>
-            参加人数 <span className="text-2xl font-bold">{room.participantCount}</span> / {room.maxParticipants}人
+            参加人数 <span className="text-2xl font-bold tabular-nums">{room.participantCount}</span> / {room.maxParticipants}人
           </p>
+        </section>
+        {questionForm}
+      </>
+    )
+  }
+  if (room.phase === 'result') {
+    return (
+      <>
+        <ResultView room={room} mine={mine} />
+        {questionForm}
+      </>
+    )
+  }
+
+  const question = <QuestionMessage text={round.question} />
+  if (room.phase === 'question') {
+    return (
+      <>
+        {question}
+        <p role="status" className="text-center text-lg">
+          まもなく回答が始まります（あと <Countdown deadline={deadline} /> 秒）
+        </p>
+      </>
+    )
+  }
+
+  if (room.phase === 'answering') {
+    const slotsLeft = room.slots?.left ?? 0
+    return (
+      <>
+        {question}
+        <div className="flex items-end justify-between border-y py-2">
+          <p>
+            残り{' '}
+            <span className="text-4xl font-bold">
+              <Countdown deadline={deadline} urgent />
+            </span>{' '}
+            秒
+          </p>
+          <p>
+            AIの枠 あと <span className="text-4xl font-bold tabular-nums">{slotsLeft}</span> 人
+          </p>
+        </div>
+        {mine?.answer ? (
+          <>
+            <SideBanner side="ai">ほかの人の回答を待っています。</SideBanner>
+            <AnswerMessage text={mine.answer.text} label="自分の回答" />
+            {questionForm}
+          </>
+        ) : mine?.side === 'human' ? (
+          <>
+            <SideBanner side="human">思いついたら、枠が空いている間は回答に戻れます。</SideBanner>
+            <Button
+              disabled={!online || slotsLeft === 0}
+              onClick={() => send('side:set', { round: round.id, side: 'undecided' })}
+            >
+              思いついたので、回答に戻る
+            </Button>
+            {questionForm}
+          </>
+        ) : (
+          <AnswerForm round={round.id} draft={answerDraft} online={online} send={send} />
+        )}
+      </>
+    )
+  }
+
+  if (room.phase === 'checking') {
+    return (
+      <>
+        {question}
+        {mine?.answer ? (
+          <>
+            <SideBanner side="ai">まもなく発表です。</SideBanner>
+            <AnswerMessage text={mine.answer.text} label="自分の回答" />
+          </>
+        ) : (
+          <SideBanner side="human" lead={room.slots?.left === 0 ? 'AIの枠が埋まりました。' : '回答を締め切りました。'}>
+            発表が始まったら、面白い回答に「いいね」を押してください。
+          </SideBanner>
+        )}
+        {questionForm}
+      </>
+    )
+  }
+
+  const { presenting } = room
+  if (!presenting) return question
+  return (
+    <>
+      <QuestionMessage text={round.question} compact />
+      <div className="flex items-baseline justify-between">
+        <h1 className="font-bold">
+          {presenting.count}件中 {presenting.position}件目の回答
+        </h1>
+        <p className="text-like">
+          いいね <span className="text-2xl font-bold tabular-nums">{likes}</span>
+        </p>
+      </div>
+      <AnswerMessage text={presenting.text} />
+      {mine?.answer ? (
+        <SideBanner side="ai">{TURN_TEXT[mine.answer.turn]}</SideBanner>
+      ) : (
+        <>
+          <SideBanner side="human">いちばん多く押した回答が1位になると、あなたにも1点入ります。</SideBanner>
+          {/* 質問や回答が長くても、スクロールせずに押せるように下端に置く */}
+          <div className="sticky bottom-3 rounded-2xl ring-8 ring-background">
+            <LikeButton
+              key={presenting.answerId}
+              answerId={presenting.answerId}
+              received={mine?.likes?.answerId === presenting.answerId ? mine.likes.count : 0}
+              online={online}
+              closing={presenting.closing}
+              send={send}
+            />
+          </div>
         </>
       )}
-    </Page>
+    </>
+  )
+}
+
+const TURN_TEXT = {
+  waiting: 'あなたの回答は、まだ発表されていません。',
+  now: '今、あなたの回答が発表されています。',
+  done: 'あなたの回答は発表されました。',
+  withheld: '司会の判断で、あなたの回答は今回は発表されません。',
+}
+
+function SideBanner({ side, lead, children }: { side: 'ai' | 'human'; lead?: string; children: ReactNode }) {
+  return (
+    <section
+      role="status"
+      className={`flex flex-col gap-1 rounded-xl px-4 py-3 ${side === 'ai' ? 'bg-primary text-primary-foreground' : 'bg-human text-foreground'}`}
+    >
+      {lead && <p>{lead}</p>}
+      <p className="text-2xl font-bold">{side === 'ai' ? 'あなたはAIです' : 'あなたは人間です'}</p>
+      <p className="leading-relaxed">{children}</p>
+    </section>
   )
 }

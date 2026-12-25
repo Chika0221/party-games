@@ -14,7 +14,8 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "@/*": ["./client/src/*"] }
   },
-  "include": ["shared", "server", "client/src", "tests", "vite.config.ts"]
+  "include": ["shared", "server", "client/src", "tests", "scripts", "vite.config.ts"]
 }

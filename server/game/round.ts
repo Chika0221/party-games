@@ -8,16 +8,19 @@ import {
   normalizeAnswer,
   normalizeQuestion,
 } from '../../shared/rules.ts'
+import { answerTimeline, questionTimeline, revealTimeline, SCREEN_RANKING_SIZE } from '../../shared/timeline.ts'
 import type { Participant, Rejected, Room } from './room.ts'
-import { scoreRound, type RoundScore } from './scoring.ts'
+import { rankDescending, scoreRound, type RoundScore } from './scoring.ts'
 
 export interface Timings {
   questionMs: number
   answeringMs: number
   /** 次の回答や結果へ進んだあと、届きかけの「いいね」を受け付ける時間 */
   likeGraceMs: number
+  /** 演出の長さの倍率。大画面は常に1倍で動くので、テストで短くするときだけ変える */
+  showScale: number
 }
-export const DEFAULT_TIMINGS: Timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000 }
+export const DEFAULT_TIMINGS: Timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000, showScale: 1 }
 
 const MAX_SLOTS = 8
 
@@ -78,11 +81,31 @@ export const unusedQuestionCount = (room: Room, participantId: string) =>
 function enterPhase(room: Room, phase: Phase, endsAt: number | null = null) {
   room.phase = phase
   room.endsAt = endsAt
+  room.showEndsAt = null
   room.step += 1
 }
 
-/** 時間が来ていれば次の段階へ進め、進んだかどうかを返す */
+/** 段階に入った直後に呼び、大画面の演出を始める */
+function startShow(room: Room, now: number, durationMs: number, timings: Timings) {
+  const duration = durationMs * timings.showScale
+  room.showStartedAt = now
+  room.showEndsAt = duration > 0 ? now + duration : null
+}
+
+/** 次に advanceByClock を呼ぶべき時刻 */
+export function nextClockAt(room: Room): number | null {
+  if (room.endsAt === null || room.showEndsAt === null) return room.endsAt ?? room.showEndsAt
+  return Math.min(room.endsAt, room.showEndsAt)
+}
+
+/** 時間が来ていれば演出を終えるか次の段階へ進め、変わったかどうかを返す */
 export function advanceByClock(room: Room, now: number, timings: Timings): boolean {
+  const showEnded = room.showEndsAt !== null && now >= room.showEndsAt
+  if (showEnded) room.showEndsAt = null
+  return advancePhase(room, now, timings) || showEnded
+}
+
+function advancePhase(room: Room, now: number, timings: Timings): boolean {
   if (room.endsAt === null || now < room.endsAt || !room.round) return false
   if (room.phase === 'question') {
     room.round.slots = slotsFor(connectedCount(room))
@@ -90,7 +113,7 @@ export function advanceByClock(room: Room, now: number, timings: Timings): boole
   } else if (room.phase === 'answering') {
     enterPhase(room, 'checking')
   } else {
-    finishRound(room, room.round)
+    finishRound(room, room.round, now, timings)
   }
   return true
 }
@@ -171,6 +194,8 @@ export function startRound(
 ): Outcome {
   if (input.step !== room.step) return reject('stale')
   if (room.phase !== 'lobby' && room.phase !== 'result') return reject('wrong_phase')
+  // 参加者が結果を見ないまま次へ進まないようにする。待たないときは skip を使う
+  if (room.showEndsAt !== null) return reject('wrong_phase')
   if (connectedCount(room) < MIN_PLAYERS) return reject('not_enough_players')
 
   let question: string
@@ -200,6 +225,7 @@ export function startRound(
   }
   room.lastRoundId = room.round.id
   enterPhase(room, 'question', input.now + timings.questionMs)
+  startShow(room, input.now, questionTimeline(question).endMs, timings)
   return OK
 }
 
@@ -237,29 +263,39 @@ export function advanceByHost(
         round.answers.filter((a) => !a.excluded),
         input.random,
       )
-      if (round.presented.length === 0) finishRound(room, round)
-      else enterPhase(room, 'presenting')
+      if (round.presented.length === 0) finishRound(room, round, input.now, timings)
+      else presentCurrent(room, round, input.now, timings)
       return OK
     case 'next':
       if (room.phase !== 'presenting' || !round || round.closing) return reject('wrong_phase')
       if (round.position >= round.presented.length - 1) return reject('wrong_phase')
       round.position += 1
       round.previousLikesUntil = input.now + timings.likeGraceMs
-      enterPhase(room, 'presenting')
+      presentCurrent(room, round, input.now, timings)
       return OK
     case 'result':
       if (room.phase !== 'presenting' || !round || round.closing) return reject('wrong_phase')
       if (round.position < round.presented.length - 1) return reject('wrong_phase')
       // 押した直後に集計すると端末に残った「いいね」が消えるので、少し待ってから結果にする
+      // 段階は変えず、出している途中の回答もそのまま続ける
       round.closing = true
-      enterPhase(room, 'presenting', input.now + timings.likeGraceMs)
+      room.endsAt = input.now + timings.likeGraceMs
+      room.step += 1
       return OK
-    case 'end':
-      if (room.phase !== 'result') return reject('wrong_phase')
+    case 'skip':
+      if (room.phase !== 'result' && room.phase !== 'final') return reject('wrong_phase')
+      // 押すのと同時に終わっていた場合も、望んだとおりなので成功とする
+      room.showEndsAt = null
+      return OK
+    case 'end': {
+      if (room.phase !== 'result' || room.showEndsAt !== null) return reject('wrong_phase')
       enterPhase(room, 'final')
+      const ranks = rankedScorers(room).slice(0, SCREEN_RANKING_SIZE).map(({ rank }) => rank)
+      startShow(room, input.now, revealTimeline(ranks).endMs, timings)
       return OK
+    }
     case 'restart':
-      if (room.phase !== 'final') return reject('wrong_phase')
+      if (room.phase !== 'final' || room.showEndsAt !== null) return reject('wrong_phase')
       for (const p of room.participants.values()) p.score = 0
       room.round = null
       room.roundCount = 0
@@ -270,7 +306,17 @@ export function advanceByHost(
   }
 }
 
-function finishRound(room: Room, round: Round) {
+export const rankParticipants = (room: Room) => rankDescending([...room.participants.values()], (p) => p.score)
+
+/** 総合結果に出す、得点した人 */
+export const rankedScorers = (room: Room) => rankParticipants(room).filter(({ item }) => item.score > 0)
+
+function presentCurrent(room: Room, round: Round, now: number, timings: Timings) {
+  enterPhase(room, 'presenting')
+  startShow(room, now, answerTimeline(round.presented[round.position]!.text).endMs, timings)
+}
+
+function finishRound(room: Room, round: Round, now: number, timings: Timings) {
   const humanIds = [...room.participants.keys()].filter((id) => !answerOf(round, id))
   round.score = scoreRound(round.presented, humanIds)
   for (const [id, points] of round.score.points) {
@@ -278,6 +324,7 @@ function finishRound(room: Room, round: Round) {
     if (participant) participant.score += points
   }
   enterPhase(room, 'result')
+  startShow(room, now, revealTimeline(round.score.answers.map((a) => a.rank)).endMs, timings)
 }
 
 function shuffle<T>(items: readonly T[], random: () => number): T[] {

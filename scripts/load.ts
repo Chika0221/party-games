@@ -15,11 +15,14 @@ class Client {
   room: RoomState | null = null
   likes: LikeTotal | null = null
   phaseAt = new Map<number, number>()
+  /** 発表中の回答の本文が、最初に届いた時刻 */
+  textAt = 0
 
   constructor() {
     this.socket = io(url, { transports: ['websocket'], forceNew: true, reconnection: false })
     this.socket.on('room:state', (room: RoomState) => {
       this.room = room
+      if (this.textAt === 0 && room.presenting?.text !== undefined) this.textAt = performance.now()
       if (!this.phaseAt.has(room.step)) this.phaseAt.set(room.step, performance.now())
     })
     this.socket.on('like:total', (likes: LikeTotal) => (this.likes = likes))
@@ -99,6 +102,7 @@ await advance('host:advance', { action: 'present' })
 
 const likeTimes: number[] = []
 const settleTimes: number[] = []
+let revealTimes: number[] = []
 const { count } = host.room!.presenting!
 for (let position = 1; position <= count; position++) {
   const { answerId } = host.room!.presenting!
@@ -119,14 +123,24 @@ for (let position = 1; position <= count; position++) {
   const total = humans.length * MAX_LIKES
   await until(() => all.every((c) => c.likes?.answerId === answerId && c.likes.total === total), '「いいね」の合計', 10_000)
   settleTimes.push(performance.now() - last)
+  // 1件目だけは、大画面で出し終わって参加者に本文が届くまで待つ
+  if (position === 1) {
+    await until(() => all.every((c) => c.room!.presenting!.text !== undefined), '本文の配信', 20_000)
+    const times = players.map((c) => c.textAt)
+    const first = Math.min(...times)
+    revealTimes = times.map((time) => time - first)
+  }
   await advance('host:advance', { action: position < count ? 'next' : 'result' })
 }
 await until(() => all.every((c) => c.room?.phase === 'result'), '結果')
+console.log('大画面の結果発表が終わるのを待っています…')
+await until(() => all.every((c) => c.room?.result), '結果の配信', 20_000)
 const wrong = host.room!.result!.filter((a) => a.likes !== humans.length * MAX_LIKES)
 if (wrong.length > 0) fail('「いいね」の集計が合いません')
 
 report('いいねの送信', likeTimes)
 report('最後のいいねから、合計が全員に届くまで', settleTimes)
+report('出し終わった本文が届く時刻の、参加者どうしの差', revealTimes)
 report('司会の操作から、各端末に届くまで', spread)
 console.log(`集計は正しく、${count}件すべて ${humans.length * MAX_LIKES}いいねでした`)
 for (const c of all) c.socket.close()

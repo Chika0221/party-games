@@ -22,6 +22,10 @@ export interface Room {
   phase: Phase
   /** 今の段階が自動で終わる時刻（ミリ秒）。司会の操作を待つ段階では null */
   endsAt: number | null
+  /** 大画面の演出が始まった時刻 */
+  showStartedAt: number
+  /** 大画面の演出が終わる時刻。演出の途中でなければ null */
+  showEndsAt: number | null
   /** 進行のたびに増える番号 */
   step: number
   /** 未使用の質問。使ったものと消したものは取り除く */
@@ -55,6 +59,8 @@ export function createRoom(input: { code: string; hostToken: string; now: number
     hostToken: input.hostToken,
     phase: 'lobby',
     endsAt: null,
+    showStartedAt: input.now,
+    showEndsAt: null,
     step: 0,
     questions: PRESET_QUESTIONS.map((text, i) => ({ id: `preset-${i + 1}`, text, authorId: null })),
     round: null,

@@ -1,5 +1,7 @@
 // AIチャット風の吹き出し。スマホと司会の画面で使う。
 
+import { MonitorPlay } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Bubble, BubbleContent } from './ui/bubble.tsx'
 import { Message, MessageAvatar, MessageContent } from './ui/message.tsx'
 
@@ -39,6 +41,17 @@ export function AnswerMessage({ text, label = 'AIの回答' }: { text: string; l
         </Bubble>
       </MessageContent>
     </Message>
+  )
+}
+
+/** 大画面の演出が終わるまで、答えの代わりに出す */
+export function LookAtScreen({ children }: { children: ReactNode }) {
+  return (
+    <section role="status" className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-input px-4 py-4 text-center">
+      <MonitorPlay aria-hidden className="size-7 text-muted-foreground" />
+      <p className="text-2xl font-bold">大画面を見てください</p>
+      <p className="text-sm leading-relaxed text-balance text-muted-foreground">{children}</p>
+    </section>
   )
 }
 

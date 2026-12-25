@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { RoomState, SelfState } from '../../../shared/protocol.ts'
-import { AnswerMessage, DISCLAIMER, QuestionMessage } from '../components/chat.tsx'
+import { MIN_PLAYERS } from '../../../shared/rules.ts'
+import { AnswerMessage, DISCLAIMER, LookAtScreen, QuestionMessage } from '../components/chat.tsx'
 import { Countdown } from '../components/Countdown.tsx'
 import { ConnectionBanner, EndedPage, Page } from '../components/layout.tsx'
 import { NameForm } from '../components/NameForm.tsx'
@@ -117,7 +118,12 @@ function PhaseView(props: {
       <>
         <section role="status" className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">参加できました</h1>
-          <p className="leading-relaxed">司会が始めるまで、この画面を開いたままお待ちください。</p>
+          <p className="leading-relaxed">
+            {room.participantCount < MIN_PLAYERS
+              ? `あと${MIN_PLAYERS - room.participantCount}人参加すると始められます。`
+              : '司会が質問を選ぶと、ここに回答の入力欄が出ます。'}
+            この画面を開いたままお待ちください。
+          </p>
           <p>
             参加人数 <span className="text-2xl font-bold tabular-nums">{room.participantCount}</span> / {room.maxParticipants}人
           </p>
@@ -209,6 +215,8 @@ function PhaseView(props: {
 
   const { presenting } = room
   if (!presenting) return question
+  // 大画面で出し終わるまで本文は届かないが、自分の回答だけは本人に見せる
+  const text = presenting.text ?? (mine?.answer?.id === presenting.answerId ? mine.answer.text : undefined)
   return (
     <>
       <QuestionMessage text={round.question} compact />
@@ -220,14 +228,20 @@ function PhaseView(props: {
           いいね <span className="text-2xl font-bold tabular-nums">{likes}</span>
         </p>
       </div>
-      <AnswerMessage text={presenting.text} />
+      {text === undefined ? (
+        <LookAtScreen>
+          {mine?.answer ? '回答は、大画面で出し終わってからここに出ます。' : '回答は、大画面で出し終わってからここに出ます。「いいね」は今から押せます。'}
+        </LookAtScreen>
+      ) : (
+        <AnswerMessage text={text} />
+      )}
       {mine?.answer ? (
         <SideBanner side="ai">{TURN_TEXT[mine.answer.turn]}</SideBanner>
       ) : (
         <>
-          <SideBanner side="human">いちばん多く押した回答が1位になると、あなたにも1点入ります。</SideBanner>
-          {/* 質問や回答が長くても、スクロールせずに押せるように下端に置く */}
-          <div className="sticky bottom-3 rounded-2xl ring-8 ring-background">
+          <SideBanner side="human">いちばん推した回答が1位なら1点入ります。</SideBanner>
+          {/* 質問や回答が長くてもスクロールせずに押せ、本文が出ても動かないように、いつも画面の下端に置く */}
+          <div className="sticky bottom-6 order-last rounded-2xl ring-8 ring-background">
             <LikeButton
               key={presenting.answerId}
               answerId={presenting.answerId}
@@ -258,7 +272,7 @@ function SideBanner({ side, lead, children }: { side: 'ai' | 'human'; lead?: str
     >
       {lead && <p>{lead}</p>}
       <p className="text-2xl font-bold">{side === 'ai' ? 'あなたはAIです' : 'あなたは人間です'}</p>
-      <p className="leading-relaxed">{children}</p>
+      <p className="leading-relaxed text-balance">{children}</p>
     </section>
   )
 }

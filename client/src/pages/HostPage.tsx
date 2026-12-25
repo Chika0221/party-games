@@ -33,7 +33,7 @@ function NotHost() {
 }
 
 function HostView({ code, token }: { code: string; token: string }) {
-  const { online, ended, room, host, likes, deadline, send, retry } = useRoomConnection({ code, role: 'host', token })
+  const { online, ended, room, host, likes, deadline, show, send, retry } = useRoomConnection({ code, role: 'host', token })
 
   useEffect(() => {
     if (ended && ended !== 'replaced') removeToken('host', code)
@@ -43,7 +43,8 @@ function HostView({ code, token }: { code: string; token: string }) {
   if (ended) return <EndedPage reason={ended} onRetry={retry} />
 
   const props = room && host && { room, host, online, send }
-  const choosing = room?.phase === 'lobby' || room?.phase === 'result'
+  // 大画面で結果を発表している間は、次の質問をまだ選べない
+  const choosing = room?.phase === 'lobby' || (room?.phase === 'result' && room.showElapsedMs === undefined)
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-6 px-4 py-6">
       <ConnectionBanner online={online} />
@@ -61,7 +62,7 @@ function HostView({ code, token }: { code: string; token: string }) {
       {props && (
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-8">
-            <Progress {...props} likes={likes} deadline={deadline} />
+            {show && <Progress {...props} likes={likes} deadline={deadline} show={show} />}
             {choosing && <QuestionPicker {...props} />}
           </div>
           <ParticipantList {...props} />

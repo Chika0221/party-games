@@ -1,10 +1,11 @@
 import type { RoomState, SelfState } from '../../../../shared/protocol.ts'
-import { AnswerMessage, QuestionMessage } from '../../components/chat.tsx'
+import { AnswerMessage, LookAtScreen, QuestionMessage } from '../../components/chat.tsx'
 import { Notice } from '../../components/layout.tsx'
 import { authorText } from '../../lib/text.ts'
 
 export function ResultView({ room, mine }: { room: RoomState; mine: SelfState['round'] }) {
-  const result = room.result ?? []
+  const { result } = room
+  if (!result) return <LookAtScreen>第{room.round?.number}ラウンドの結果を発表しています。</LookAtScreen>
   if (result.length === 0) {
     return <Notice title="エラーが発生しました">発表できる回答がありませんでした。次の質問をお待ちください。</Notice>
   }
@@ -45,7 +46,8 @@ function pointsReason(mine: SelfState['round'], own: { rank: number | null; like
 }
 
 export function FinalView({ room, self }: { room: RoomState; self: SelfState }) {
-  const ranking = room.ranking ?? []
+  const { ranking } = room
+  if (!ranking) return <LookAtScreen>総合結果を発表しています。</LookAtScreen>
   return (
     <>
       <section role="status" className="flex flex-col gap-1 rounded-xl bg-stage px-4 py-5">

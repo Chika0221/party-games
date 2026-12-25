@@ -1,20 +1,41 @@
 // 質問から発表までの大画面。AIチャットの画面に見立てる。
 
-import { Heart } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
 import type { RoomState } from '../../../../shared/protocol.ts'
+import { questionTimeline, REVEAL_PACE } from '../../../../shared/timeline.ts'
 import { AiMark, DISCLAIMER } from '../../components/chat.tsx'
 import { Countdown } from '../../components/Countdown.tsx'
+import { PhrasedText } from '../../components/PhrasedText.tsx'
+import type { ShowClock } from '../../lib/connection.ts'
+import { useShowTime } from '../../lib/show.ts'
 import { fitText, units } from './fitText.ts'
+import { LikeStream } from './LikeStream.tsx'
 import { joinUrl } from './Lobby.tsx'
+import { QuestionComposer } from './QuestionComposer.tsx'
+import { Thinking } from './Thinking.tsx'
+import { TypedAnswer } from './TypedAnswer.tsx'
 
-const THINKING_MS = 900
-const CHAR_MS = 60
+/** 打ち終わってから、送信ボタンが押されるまで */
+const SEND_PRESS_MS = 250
 
-export function ChatStage({ room, likes, deadline }: { room: RoomState; likes: number; deadline: number | null }) {
+interface ChatStageProps {
+  room: RoomState
+  likes: number
+  deadline: number | null
+  show: ShowClock
+}
+
+export function ChatStage({ room, likes, deadline, show }: ChatStageProps) {
   const { phase, round, slots, presenting } = room
+  const typing = useMemo(() => questionTimeline(round?.question ?? ''), [round?.question])
+  // 質問を打ち込む演出と、回答がなかったときの間に使う。発表中の時間割は TypedAnswer が受け持つ
+  const pressAt = (typing.at.at(-1) ?? 0) + SEND_PRESS_MS
+  const [marks, endMs] =
+    phase === 'question' ? [[...typing.at, pressAt, typing.sentAt], typing.endMs] : [[REVEAL_PACE.emptyMs], REVEAL_PACE.emptyMs]
+  const elapsed = useShowTime(show, marks, endMs)
   if (!round) return null
+  const composing = phase === 'question' && elapsed < typing.sentAt
   const waiting = phase === 'question' || phase === 'answering' || phase === 'checking'
   const questionSize = fitText(
     round.question,
@@ -33,32 +54,43 @@ export function ChatStage({ room, likes, deadline }: { room: RoomState; likes: n
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-[calc(var(--u)*2.4)]">
-        <p
-          className="max-w-[calc(var(--u)*78)] self-end rounded-[calc(var(--u)*2)] bg-secondary px-[calc(var(--u)*2.4)] py-[calc(var(--u)*1.4)] font-bold wrap-anywhere"
-          style={{ fontSize: units(questionSize), lineHeight: 1.4 }}
-        >
-          {round.question}
-        </p>
-        <div className="flex min-h-[calc(var(--u)*14)] items-start gap-[calc(var(--u)*1.6)]">
-          <span className={phase === 'question' ? 'invisible' : ''} style={{ fontSize: units(1.8) }}>
-            <AiMark />
-          </span>
-          <div className="min-w-0 flex-1">
-            {phase === 'question' && (
-              <p style={{ fontSize: units(2.4) }} className="text-muted-foreground">
-                あと <Countdown deadline={deadline} /> 秒で回答が始まります。AIになりきる準備をしてください。
-              </p>
-            )}
-            {phase === 'answering' && <Thinking text="考え中…" />}
-            {phase === 'checking' && <Thinking text="回答を確認しています…" />}
-            {phase === 'result' && (
-              <p role="alert" className="font-bold text-destructive" style={{ fontSize: units(4.4) }}>
-                エラーが発生しました
-              </p>
-            )}
-            {presenting && <TypedAnswer key={presenting.answerId} text={presenting.text} />}
-          </div>
-        </div>
+        {composing ? (
+          <QuestionComposer
+            chars={typing.chars}
+            shown={typing.at.filter((time) => time <= elapsed).length}
+            sending={elapsed >= pressAt}
+          />
+        ) : (
+          <>
+            <p
+              className={`${phase === 'question' ? 'sent-in ' : ''}max-w-[calc(var(--u)*78)] self-end rounded-[calc(var(--u)*2)] bg-secondary px-[calc(var(--u)*2.4)] py-[calc(var(--u)*1.4)] phrased font-bold`}
+              style={{ fontSize: units(questionSize), lineHeight: 1.4 }}
+            >
+              <PhrasedText text={round.question} />
+            </p>
+            <div className="flex min-h-[calc(var(--u)*14)] items-start gap-[calc(var(--u)*1.6)]">
+              <span className={phase === 'question' ? 'invisible' : ''} style={{ fontSize: units(1.8) }}>
+                <AiMark />
+              </span>
+              <div className="min-w-0 flex-1">
+                {phase === 'question' && (
+                  <p style={{ fontSize: units(2.4) }} className="text-muted-foreground">
+                    あと <Countdown deadline={deadline} /> 秒で回答が始まります。AIになりきる準備をしてください。
+                  </p>
+                )}
+                {phase === 'answering' && <Thinking text="考え中…" />}
+                {phase === 'checking' && <Thinking text="回答を確認しています…" />}
+                {phase === 'result' && elapsed < REVEAL_PACE.emptyMs && <Thinking text="考え中…" />}
+                {phase === 'result' && elapsed >= REVEAL_PACE.emptyMs && (
+                  <p role="alert" className="font-bold text-destructive" style={{ fontSize: units(4.4) }}>
+                    エラーが発生しました
+                  </p>
+                )}
+                {presenting?.text && <TypedAnswer key={presenting.answerId} text={presenting.text} show={show} />}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <footer className="flex min-h-[calc(var(--u)*7)] items-end justify-between gap-[calc(var(--u)*3)]">
@@ -94,50 +126,10 @@ export function ChatStage({ room, likes, deadline }: { room: RoomState; likes: n
             <p className="text-muted-foreground" style={{ fontSize: units(1.4) }}>
               {DISCLAIMER}
             </p>
-            {presenting && (
-              <p className="flex items-center gap-[calc(var(--u)*1)] text-like" style={{ fontSize: units(6), lineHeight: 1 }}>
-                <Heart aria-hidden className="size-[0.9em] fill-current" />
-                <b className="tabular-nums" aria-label={`いいね ${likes}`}>
-                  {likes}
-                </b>
-              </p>
-            )}
+            {presenting && <LikeStream key={presenting.answerId} likes={likes} />}
           </>
         )}
       </footer>
     </main>
-  )
-}
-
-function Thinking({ text }: { text: string }) {
-  return (
-    <p role="status" className="animate-pulse text-muted-foreground motion-reduce:animate-none" style={{ fontSize: units(3.4) }}>
-      {text}
-    </p>
-  )
-}
-
-/** 回答を1文字ずつ出す。残りの文字も透明で置いておき、行の折り返しが途中で変わらないようにする */
-function TypedAnswer({ text }: { text: string }) {
-  const chars = [...text]
-  const [shown, setShown] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? chars.length : 0))
-  const size = fitText(text, { width: 84, height: 24, lineHeight: 1.4, max: 6, min: 2.2 })
-
-  useEffect(() => {
-    if (shown >= chars.length) return
-    const timer = setTimeout(() => setShown(shown + 1), shown === 0 ? THINKING_MS : CHAR_MS)
-    return () => clearTimeout(timer)
-  }, [shown, chars.length])
-
-  return (
-    <div className="grid *:[grid-area:1/1]">
-      {shown === 0 && <Thinking text="考え中…" />}
-      <p className="font-bold whitespace-pre-wrap wrap-anywhere" style={{ fontSize: units(size), lineHeight: 1.4 }}>
-        {chars.slice(0, shown).join('')}
-        <span aria-hidden className="invisible">
-          {chars.slice(shown).join('')}
-        </span>
-      </p>
-    </div>
   )
 }

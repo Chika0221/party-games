@@ -27,6 +27,7 @@ import {
   advanceByClock,
   advanceByHost,
   DEFAULT_TIMINGS,
+  nextClockAt,
   postQuestion,
   removeQuestion,
   setExcluded,
@@ -61,7 +62,7 @@ export interface RealtimeOptions {
 interface RoomTimers {
   broadcast?: NodeJS.Timeout
   likes?: NodeJS.Timeout
-  clock?: { endsAt: number; timer: NodeJS.Timeout }
+  clock?: { at: number; timer: NodeJS.Timeout }
 }
 type AppServer = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>
@@ -108,7 +109,8 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       timers.broadcast = undefined
       const now = Date.now()
       for (const participant of room.participants.values()) sendSelf(room, participant)
-      io.to([channel(room, 'participant'), channel(room, 'host')]).emit('room:state', toRoomState(room, now))
+      io.to(channel(room, 'participant')).emit('room:state', toRoomState(room, now, 'participant'))
+      io.to(channel(room, 'host')).emit('room:state', toRoomState(room, now, 'host'))
       io.to(channel(room, 'screen')).emit('room:state', toScreenState(room, now))
       io.to(channel(room, 'host')).emit('host:state', toHostState(room))
     }, BROADCAST_INTERVAL_MS)
@@ -134,13 +136,14 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     socket.emit('self:state', state)
   }
 
-  /** 今の段階の終わりに合わせて、タイマーを掛け直す */
+  /** 今の段階か演出の終わりに合わせて、タイマーを掛け直す。ルームごとに1つだけで、中身は時間が来たときの状態で決まる */
   function scheduleClock(room: Room) {
     const timers = timersOf(room)
-    if (timers.clock?.endsAt === room.endsAt) return
+    const at = nextClockAt(room)
+    if (timers.clock?.at === at) return
     clearTimeout(timers.clock?.timer)
     timers.clock = undefined
-    if (room.endsAt === null) return
+    if (at === null) return
     const timer = setTimeout(
       () => {
         timers.clock = undefined
@@ -148,9 +151,9 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
         // 少し早く呼ばれて進まなかった場合も、ここで掛け直される
         touch(room)
       },
-      Math.max(0, room.endsAt - Date.now()),
+      Math.max(0, at - Date.now()),
     )
-    timers.clock = { endsAt: room.endsAt, timer }
+    timers.clock = { at, timer }
   }
 
   /** ルームの状態を変えたあとに呼ぶ */

@@ -25,7 +25,7 @@ import { rankDescending, scoreRound } from '../server/game/scoring.ts'
 import { toHostState, toRoomState, toScreenState, toSelfState } from '../server/game/views.ts'
 import { nameKey, normalizeAnswer, normalizeQuestion } from '../shared/rules.ts'
 
-const timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000 }
+const timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000, showScale: 0 }
 const OK = { ok: true }
 const rejected = (error: string) => ({ ok: false, error })
 
@@ -130,13 +130,13 @@ test('質問の投稿は1人3問まで。使うか消すと、また投稿でき
   )
 })
 
-test('接続中の3人がそろうと始められ、10秒で回答、60秒で確認へ進む', () => {
-  const game = new Game(3)
-  detach(game.room, 'conn-2')
+test('接続中の2人がそろうと始められ、10秒で回答、60秒で確認へ進む', () => {
+  const game = new Game(2)
+  detach(game.room, 'conn-1')
   const start = () => startRound(game.room, { step: game.room.step, questionId: 'preset-1', now: game.now }, timings)
   assert.deepEqual(start(), rejected('not_enough_players'))
   assert.ok(game.room.questions.some((q) => q.id === 'preset-1'), '始められなければ質問は残る')
-  resumeParticipant(game.room, 'secret-2', 'conn-2b')
+  resumeParticipant(game.room, 'secret-1', 'conn-1b')
   assert.deepEqual(start(), OK)
   assert.equal(game.wait(9_999), false)
   assert.equal(game.view().remainingMs, 1)

@@ -63,7 +63,7 @@ export function QuestionForm({ draft, left, online, send }: { draft: Draft; left
               </div>
             </>
           )}
-          {posted && <p role="status">投稿しました。</p>}
+          {posted && <p role="status">投稿しました。司会がこの質問を選ぶと、みんなで回答します。</p>}
           {error && <ErrorText>{error}</ErrorText>}
         </form>
       </CardContent>

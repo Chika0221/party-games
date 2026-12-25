@@ -53,8 +53,8 @@ export interface JoinRequest {
 
 export type AnswerOutcome = 'accepted' | 'full' | 'closed'
 
-/** close: 回答を締め切る / present: 発表を始める / next: 次の回答へ / result: 結果を出す / end: ゲームを終える / restart: 新しいゲーム */
-export type HostAction = 'close' | 'present' | 'next' | 'result' | 'end' | 'restart'
+/** close: 回答を締め切る / present: 発表を始める / next: 次の回答へ / result: 結果を出す / skip: 結果発表の演出をとばす / end: ゲームを終える / restart: 新しいゲーム */
+export type HostAction = 'close' | 'present' | 'next' | 'result' | 'skip' | 'end' | 'restart'
 
 /** 全員に送ってよい情報だけを入れる */
 export interface RoomState {
@@ -75,10 +75,15 @@ export interface RoomState {
   }
   /** 質問・回答中の残り時間。端末の時計に頼らないよう、時刻ではなく長さで送る */
   remainingMs?: number
+  /** 大画面の演出が始まってからの時間。演出の途中だけ入り、終わるか、とばされると入らなくなる */
+  showElapsedMs?: number
   /** AI側の枠。回答中と確認中だけ入る */
   slots?: { total: number; left: number }
   presenting?: PresentingState
-  /** 発表した回答。順位の順。空なら発表できる回答がなかった */
+  /**
+   * 発表した回答。順位の順。空なら発表できる回答がなかった。
+   * 大画面より先に分からないよう、参加者と司会には発表の演出が終わってから送る。ranking も同じ
+   */
   result?: ResultAnswer[]
   ranking?: { name: string; score: number; rank: number }[]
 }
@@ -86,7 +91,8 @@ export interface RoomState {
 /** 発表中の回答。書いた人が分かる情報は入れない */
 export interface PresentingState {
   answerId: string
-  text: string
+  /** 大画面で出し終わるまでは、参加者には送らない */
+  text?: string
   /** 何番目か（1から） */
   position: number
   count: number
@@ -132,7 +138,7 @@ export interface HostState {
   participants: { id: string; name: string; connected: boolean; score: number }[]
   /** 未使用の質問 */
   questions: { id: string; text: string; preset: boolean; author: string | null }[]
-  /** 確認中と結果のときだけ入る。書いた人の名前は結果のときだけ */
+  /** 確認中と、結果発表の演出が終わったあとだけ入る。書いた人の名前は結果のときだけ */
   answers?: { id: string; text: string; excluded: boolean; author?: string | null }[]
 }
 

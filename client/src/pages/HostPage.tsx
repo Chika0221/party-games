@@ -7,6 +7,7 @@ import { loadToken, removeToken } from '../lib/tokens.ts'
 import { ParticipantList } from './host/ParticipantList.tsx'
 import { Progress } from './host/Progress.tsx'
 import { QuestionPicker } from './host/QuestionPicker.tsx'
+import { SoundControl } from './host/SoundControl.tsx'
 
 export interface HostProps {
   room: RoomState
@@ -65,7 +66,10 @@ function HostView({ code, token }: { code: string; token: string }) {
             {show && <Progress {...props} likes={likes} deadline={deadline} show={show} />}
             {choosing && <QuestionPicker {...props} />}
           </div>
-          <ParticipantList {...props} />
+          <div className="flex min-w-0 flex-col gap-8">
+            <SoundControl {...props} />
+            <ParticipantList {...props} />
+          </div>
         </div>
       )}
     </main>

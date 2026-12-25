@@ -13,6 +13,7 @@ import type {
   SessionEndReason,
 } from '../../../shared/protocol.ts'
 import { MAX_NAME_LENGTH, MAX_PARTICIPANTS, MAX_TEXT_LENGTH, MAX_UNUSED_QUESTIONS, MIN_PLAYERS } from '../../../shared/rules.ts'
+import { useWakeLock } from './wakeLock.ts'
 
 type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 export type RequestError = ErrorCode | 'unreachable'
@@ -173,6 +174,9 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
     setEnded(null)
     setAttempt((n) => n + 1)
   }, [])
+
+  // 一時的に通信が切れても、つなぎ直している間は続ける
+  useWakeLock(room !== null && ended === null)
 
   const presenting = room?.presenting
   // 「いいね」の合計は、全体の状態より頻繁に届く

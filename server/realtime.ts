@@ -19,6 +19,8 @@ import {
   detach,
   kickParticipant,
   resumeParticipant,
+  setScreenAudible,
+  setSound,
   type Participant,
   type Room,
 } from './game/room.ts'
@@ -311,6 +313,15 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     // 連打のたびに全体の状態を送らないよう、合計だけを別に配信する
     handle('like:set', (request) => asParticipant(socket, (room, participant) => like(room, participant, request)))
 
+    handle('screen:sound', ({ enabled }) => {
+      const session = socket.data.session
+      if (session?.role !== 'screen') return fail('forbidden')
+      const result = setScreenAudible(session.room, socket.id, enabled)
+      if (result.ok) broadcastSoon(session.room)
+      return result
+    })
+
+    handleHost('host:set-sound', (room, { muted, volume }) => setSound(room, { muted, volume }))
     handleHost('host:kick', kick)
     handleHost('host:remove-question', (room, { questionId }) => removeQuestion(room, questionId))
     handleHost('host:start-round', (room, { step, questionId, text }) =>

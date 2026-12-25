@@ -204,6 +204,23 @@ test('他人のトークンは誰にも配信されない', async () => {
   }
 })
 
+test('効果音は司会だけが変えられ、大画面と司会に届く', async () => {
+  const { code, host } = await openRoom()
+  const screen = connect()
+  await send(screen, 'room:join', { code, role: 'screen' })
+  const player = await enter(code, 'はなこ')
+  assert.equal((await send(player, 'host:set-sound', { volume: 0 })).error, 'forbidden')
+  assert.equal((await send(screen, 'host:set-sound', { volume: 0 })).error, 'forbidden')
+  assert.equal((await send(player, 'screen:sound', { enabled: true })).error, 'forbidden')
+  assert.deepEqual(await send(screen, 'screen:sound', { enabled: true }), { ok: true })
+  assert.deepEqual(await send(host, 'host:set-sound', { muted: true, volume: 40 }), { ok: true })
+  await until(() => latest(screen, 'room:state')?.sound.volume === 40, '大画面への反映')
+  await until(() => latest(host, 'host:state')?.sound.audible === 1, '司会への反映')
+  assert.deepEqual(latest(host, 'host:state').sound, { muted: true, volume: 40, screens: 1, audible: 1 })
+  assert.equal(latest(host, 'room:state').step, 0)
+  assert.ok(player.received.every((r) => r.data.sound === undefined))
+})
+
 test('1つの接続で作れるルームは1つで、全体にも上限がある', async () => {
   const client = connect()
   assert.equal((await send(client, 'room:create', {})).ok, true)

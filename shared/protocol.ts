@@ -56,6 +56,12 @@ export type AnswerOutcome = 'accepted' | 'full' | 'closed'
 /** close: 回答を締め切る / present: 発表を始める / next: 次の回答へ / result: 結果を出す / skip: 結果発表の演出をとばす / end: ゲームを終える / restart: 新しいゲーム */
 export type HostAction = 'close' | 'present' | 'next' | 'result' | 'skip' | 'end' | 'restart'
 
+/** 大画面の効果音の設定。volume は 0〜100 */
+export interface SoundSettings {
+  muted: boolean
+  volume: number
+}
+
 /** 全員に送ってよい情報だけを入れる */
 export interface RoomState {
   code: string
@@ -73,6 +79,8 @@ export interface RoomState {
     number: number
     question: string
   }
+  /** 効果音の設定。大画面にだけ送る */
+  sound?: SoundSettings
   /** 質問・回答中の残り時間。端末の時計に頼らないよう、時刻ではなく長さで送る */
   remainingMs?: number
   /** 大画面の演出が始まってからの時間。演出の途中だけ入り、終わるか、とばされると入らなくなる */
@@ -140,6 +148,8 @@ export interface HostState {
   questions: { id: string; text: string; preset: boolean; author: string | null }[]
   /** 確認中と、結果発表の演出が終わったあとだけ入る。書いた人の名前は結果のときだけ */
   answers?: { id: string; text: string; excluded: boolean; author?: string | null }[]
+  /** screens は開いている大画面の数、audible はそのうち「音を出す」が押されている数 */
+  sound: SoundSettings & { screens: number; audible: number }
 }
 
 export interface LikeTotal {
@@ -157,6 +167,10 @@ export interface ClientToServerEvents {
   'answer:submit': (request: { round: number; text: string }, ack: Ack<{ outcome: AnswerOutcome }>) => void
   /** 差分ではなく、その回答に押した合計を送る */
   'like:set': (request: { answerId: string; count: number }, ack?: Ack) => void
+  /** 大画面が、音を出せる状態かどうかを知らせる。つなぎ直したときも送る */
+  'screen:sound': (request: { enabled: boolean }, ack: Ack) => void
+  /** 変える項目だけを送る */
+  'host:set-sound': (request: Partial<SoundSettings>, ack: Ack) => void
   'host:kick': (request: { participantId: string }, ack: Ack) => void
   'host:remove-question': (request: { questionId: string }, ack: Ack) => void
   /** 一覧の質問か、自分で入力した質問でラウンドを始める */

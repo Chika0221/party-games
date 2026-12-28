@@ -12,7 +12,7 @@
 - `hub`: 全ゲームを1つのポートで動かす入口。ゲームごとに子プロセスを起動して中継する。Render の設定は `render.yaml`
 - `scripts`: リポジトリ全体の道具
 
-`games/` の asasore・oogiri・attack25・nannin-yes・oogiri-live は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
+`games/` の asasore・attack25・nannin-yes・oogiri-live は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
 
 `games/ishin-panel` は履歴なしで取り込んだもので、こちらも party-kit をまだ使っていない。
 

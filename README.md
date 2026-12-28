@@ -16,7 +16,6 @@
 | ゲーム | 内容 | 使うもの | テスト |
 | --- | --- | --- | --- |
 | [asasore](games/asasore) | 朝それ。お題に答えて正解を決める | Next.js | なし |
-| [oogiri](games/oogiri) | 大喜利。回答して投票する | Next.js | なし |
 | [attack25](games/attack25) | アタック25形式の早押しクイズ | Next.js | あり |
 | [nannin-yes](games/nannin-yes) | なんにんイエス？ YES の人数を当てる | Next.js | あり |
 | [ishin-panel](games/ishin-panel) | 以心伝心パネル。味方とそろえる陣取り | Next.js | あり |
@@ -35,7 +34,7 @@ npm install                # 全ゲーム分がまとめて入る
 npm run dev -w nannin-yes  # http://localhost:3000
 ```
 
-`-w` の後ろを変えると、ほかのゲームが動きます。同時に動かすときは `PORT=3001 npm run dev -w oogiri` のようにポートを分けます。
+`-w` の後ろを変えると、ほかのゲームが動きます。同時に動かすときは `PORT=3001 npm run dev -w attack25` のようにポートを分けます。
 
 oogiri-live は React の版が違うため、別に準備します。
 
@@ -123,12 +122,18 @@ npm start -w nannin-yes    # ポートを変えるときは PORT=4000 npm start 
 ```
 
 1. パソコンとスマホを同じ Wi-Fi につなぐ
-2. 司会者の端末でも、`localhost` ではなく `http://<パソコンのIPアドレス>:3000` を開く。oogiri、nannin-yes、ishin-panel、ひな形から作ったゲームは、起動時に「同じ Wi-Fi から」として表示する
+2. 司会者の端末でも、`localhost` ではなく `http://<パソコンのIPアドレス>:3000` を開く。nannin-yes、ishin-panel、ひな形から作ったゲームは、起動時に「同じ Wi-Fi から」として表示する
 3. 部屋を作り、大画面を映して、スマホから入ってもらう
 
 - 部屋はサーバーのメモリにあり、止めると消えます。nannin-yes だけは `data/` に保存し、起動し直すと続きから遊べます
 - サーバーは1台で動かします。外部に置くときは、WebSocket が使えて動き続けるサービスを選びます
-- 画面のスリープ防止や傾きセンサーには https が必要です。oogiri と、ひな形から作ったゲームは、環境変数 `SSL_KEY_FILE` と `SSL_CERT_FILE` に証明書を渡すと https で動きます（作り方は [oogiri の README](games/oogiri/README.md)）
+- 画面のスリープ防止や傾きセンサーには https が必要です。ひな形から作ったゲームは、[mkcert](https://github.com/FiloSottile/mkcert) などで作った証明書を渡すと https で動きます。スマホにも、`mkcert -CAROOT` の場所にある `rootCA.pem` を入れて信頼させます。証明書と鍵はコミットしません
+
+```bash
+mkcert -install
+mkcert -key-file key.pem -cert-file cert.pem <パソコンのIPアドレス> localhost
+SSL_KEY_FILE="$PWD/key.pem" SSL_CERT_FILE="$PWD/cert.pem" npm start -w my-game
+```
 
 ## 1回のデプロイで全部を使う
 
@@ -190,7 +195,7 @@ nannin-yes だけはファイルにも保存するので、終了や切り替え
 | 状態 | 使用量 |
 | --- | --- |
 | oogiri-live | 約180MB |
-| Next.js の5作 | 約220〜230MB |
+| Next.js のゲーム | 約220〜230MB |
 | attack25 に素材を上限（120MB）近くまで入れたとき | 約420MB |
 
 2作同時は、Next.js なら約370MBの見込みですが、attack25 の素材を使うと足りなくなるおそれがあります。512MBでは1作のままにしてください。

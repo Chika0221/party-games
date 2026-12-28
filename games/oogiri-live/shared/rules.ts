@@ -15,7 +15,7 @@ export const LIKE_SEND_INTERVAL_MS = 250
 /** 効果音の最初の音量（0〜100） */
 export const DEFAULT_VOLUME = 70
 export const MIN_PLAYERS = 2
-export const ROOM_CODE_LENGTH = 6
+export const ROOM_CODE_LENGTH = 4
 /** 見間違えやすい 0/O, 1/I/L, 2/Z, 5/S, 8/B を除いた文字 */
 export const ROOM_CODE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY34679'
 
@@ -23,11 +23,11 @@ export const ROOM_CODE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY34679'
 const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/g
 const HAS_VISIBLE = /[^\p{C}\p{Z}\p{M}]/u
 
-/** 正しい形ならルームコードを大文字で返し、そうでなければ null を返す */
+/** 正しい形なら部屋コードを大文字で返し、そうでなければ null を返す */
 export function normalizeRoomCode(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 50) return null
   // 日本語入力のままでも通るように、全角の英数字を半角にそろえる
-  const code = value.normalize('NFKC').trim().toUpperCase()
+  const code = value.normalize('NFKC').replace(/\s/g, '').toUpperCase()
   if (code.length !== ROOM_CODE_LENGTH) return null
   return [...code].every((c) => ROOM_CODE_ALPHABET.includes(c)) ? code : null
 }

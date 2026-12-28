@@ -8,11 +8,11 @@ import {
   kickParticipant,
   resumeParticipant,
 } from '../server/game/room.ts'
-import { EMPTY_ROOM_TTL_MS, IDLE_ROOM_TTL_MS, RoomStore } from '../server/game/roomStore.ts'
+import { ROOM_TTL_MS, RoomStore } from '../server/game/roomStore.ts'
 import { toHostState, toRoomState, toScreenState } from '../server/game/views.ts'
 import { MAX_PARTICIPANTS, normalizeName, normalizeRoomCode } from '../shared/rules.ts'
 
-const newRoom = () => createRoom({ code: 'ACDEFG', hostToken: 'host-secret', now: 0 })
+const newRoom = () => createRoom({ code: 'ACDE', hostToken: 'host-secret', now: 0 })
 const add = (room: ReturnType<typeof newRoom>, n: number | string, name: unknown = `参加者${n}`) =>
   addParticipant(room, { id: `id-${n}`, token: `secret-${n}`, name, connectionId: `conn-${n}` })
 
@@ -27,10 +27,10 @@ test('名前は前後の空白を除き、1〜20文字だけを受け付ける',
   }
 })
 
-test('ルームコードは小文字と全角も受け付け、使わない文字は拒否する', () => {
-  assert.equal(normalizeRoomCode(' acdefg '), 'ACDEFG')
-  assert.equal(normalizeRoomCode('ＡＣＤＥＦＧ'), 'ACDEFG')
-  for (const bad of ['ACDEF', 'ACDEFGH', 'ACDEF0', 'ACDEFO', 'ACDEF1', 'ACDEFI', 'ACDEFL', 123456, null]) {
+test('部屋コードは小文字と全角も受け付け、使わない文字は拒否する', () => {
+  assert.equal(normalizeRoomCode(' ac　de '), 'ACDE')
+  assert.equal(normalizeRoomCode('ａＣＤＥ'), 'ACDE')
+  for (const bad of ['ACD', 'ACDEF', 'ACD0', 'ACDO', 'ACD1', 'ACDI', 'ACDL', 3467, null]) {
     assert.equal(normalizeRoomCode(bad), null)
   }
 })
@@ -90,25 +90,25 @@ test('配信する内容に秘密の値と接続 ID が入らない', () => {
   assert.equal(toRoomState(room, 0).participants, undefined)
 })
 
-test('ルーム数に上限があり、コードが重なったら作り直す', () => {
+test('部屋数に上限があり、コードが重なったら作り直す', () => {
   const store = new RoomStore(2)
-  const codes = ['ACDEFG', 'ACDEFG', 'HJKMNP', 'QRTUVW']
+  const codes = ['ACDE', 'ACDE', 'HJKM', 'QRTU']
   const create = () => store.create({ newCode: () => codes.shift()!, hostToken: 'h', now: 0 })
-  assert.equal(create()?.code, 'ACDEFG')
-  assert.equal(create()?.code, 'HJKMNP')
+  assert.equal(create()?.code, 'ACDE')
+  assert.equal(create()?.code, 'HJKM')
   assert.equal(create(), null)
 })
 
-test('放置されたルームだけを片付ける', () => {
+test('最後の操作から6時間たった部屋だけを、画面が開いていても片付ける', () => {
   const store = new RoomStore()
-  const codes = ['ACDEFG', 'HJKMNP']
+  const codes = ['ACDE', 'HJKM']
   const create = () => store.create({ newCode: () => codes.shift()!, hostToken: 'h', now: 0 })!
-  const empty = create()
-  const connected = create()
-  attachHost(connected, 'h', 'c1')
-  assert.deepEqual(store.sweep(EMPTY_ROOM_TTL_MS - 1), [])
-  assert.deepEqual(store.sweep(EMPTY_ROOM_TTL_MS), [empty])
-  assert.equal(store.get(connected.code), connected)
-  assert.deepEqual(store.sweep(IDLE_ROOM_TTL_MS), [connected])
-  assert.equal(store.size, 0)
+  const old = create()
+  const active = create()
+  attachHost(old, 'h', 'c1')
+  active.lastActiveAt = 1
+  assert.deepEqual(store.sweep(ROOM_TTL_MS - 1), [])
+  assert.deepEqual(store.sweep(ROOM_TTL_MS), [old])
+  assert.equal(store.get(active.code), active)
+  assert.equal(store.size, 1)
 })

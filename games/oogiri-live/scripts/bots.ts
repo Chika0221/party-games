@@ -1,9 +1,10 @@
-// 自動で動く参加者を、今あるルームに入れる。少ない人数で、大勢で遊ぶ様子を試すために使う。
-// 使い方: npm run bots -- ルームコード [人数] [URL]（省略すると 10人、http://localhost:3000）
+// 自動で動く参加者を、今ある部屋に入れる。少ない人数で、大勢で遊ぶ様子を試すために使う。
+// 使い方: npm run bots -- 部屋コード [人数] [URL]（省略すると 10人、http://localhost:3000）
 
-import { io, type Socket } from 'socket.io-client'
+import type { Socket } from 'socket.io-client'
 import type { JoinRequest, Result, RoomState, SelfState } from '../shared/protocol.ts'
 import { MAX_LIKES, MAX_PARTICIPANTS, normalizeRoomCode } from '../shared/rules.ts'
+import { connectTo } from './target.ts'
 
 const QUESTIONS = [
   '月曜日をなくす方法を教えて',
@@ -32,7 +33,7 @@ const code = normalizeRoomCode(process.argv[2])
 const count = Number(process.argv[3] ?? 10)
 const url = process.argv[4] ?? 'http://localhost:3000'
 if (!code || !Number.isInteger(count) || count < 1 || count > MAX_PARTICIPANTS) {
-  fail(`使い方: npm run bots -- ルームコード [人数 1〜${MAX_PARTICIPANTS}] [URL]`)
+  fail(`使い方: npm run bots -- 部屋コード [人数 1〜${MAX_PARTICIPANTS}] [URL]`)
 }
 
 const random = (min: number, max: number) => min + Math.random() * (max - min)
@@ -53,7 +54,7 @@ function fail(message: string): never {
 }
 
 class Bot {
-  socket: Socket = io(url, { transports: ['websocket'], forceNew: true })
+  socket: Socket = connectTo(url)
   name = ''
   token: string | undefined
   room: RoomState | null = null
@@ -89,8 +90,8 @@ class Bot {
         this.token = result.token
         return
       }
-      if (result.error === 'room_not_found') fail(`ルーム ${code} が見つかりません`)
-      if (result.error === 'room_full') fail(`ルームが満員です（上限 ${MAX_PARTICIPANTS}人）`)
+      if (result.error === 'room_not_found') fail(`部屋 ${code} が見つかりません`)
+      if (result.error === 'room_full') fail(`部屋が満員です（上限 ${MAX_PARTICIPANTS}人）`)
       // 前に入れたボットの名前が残っていれば、次の番号を使う
       if (result.error !== 'name_taken') fail(`参加できませんでした: ${result.error}`)
     }
@@ -136,4 +137,4 @@ for (let i = 0; i < count; i++) {
   bots.push(bot)
 }
 for (const bot of bots.slice(0, 3)) await bot.send('question:post', { text: drawQuestion() })
-console.log(`ルーム ${code} にボットが${count}人入りました。止めるときは Ctrl + C を押してください。`)
+console.log(`部屋 ${code} にボットが${count}人入りました。止めるときは Ctrl + C を押してください。`)

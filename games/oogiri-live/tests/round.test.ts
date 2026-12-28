@@ -25,14 +25,14 @@ import { rankDescending, scoreRound } from '../server/game/scoring.ts'
 import { toHostState, toRoomState, toScreenState, toSelfState } from '../server/game/views.ts'
 import { nameKey, normalizeAnswer, normalizeQuestion } from '../shared/rules.ts'
 
-const timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000, showScale: 0 }
+const timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000, resumeGraceMs: 5_000, showScale: 0 }
 const OK = { ok: true }
 const rejected = (error: string) => ({ ok: false, error })
 
-/** 時計を手で進める、1ルーム分の遊び場 */
+/** 時計を手で進める、1部屋分の遊び場 */
 class Game {
   now = 0
-  room = createRoom({ code: 'ACDEFG', hostToken: 'host-secret', now: 0 })
+  room = createRoom({ code: 'ACDE', hostToken: 'host-secret', now: 0 })
   players: Participant[] = []
   #nextId = 0
 

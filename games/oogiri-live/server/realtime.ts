@@ -30,6 +30,7 @@ import {
   advanceByHost,
   DEFAULT_TIMINGS,
   nextClockAt,
+  resumeClock,
   postQuestion,
   removeQuestion,
   setExcluded,
@@ -59,6 +60,8 @@ export interface RealtimeOptions {
   /** ハブから動かすときの /ゲーム名。単独なら空 */
   basePath?: string
   store?: RoomStore
+  /** 部屋が変わるたびに呼ぶ。最新の部屋を取り出す関数を渡す */
+  onChange?: (getRooms: () => Iterable<Room>) => void
   /** テストで待ち時間を短くするときに渡す */
   timings?: Partial<Timings>
 }
@@ -82,6 +85,7 @@ const fail = (error: ErrorCode) => ({ ok: false, error }) as const
 export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions = {}) {
   const store = options.store ?? new RoomStore()
   const timings = { ...DEFAULT_TIMINGS, ...options.timings }
+  const save = () => options.onChange?.(() => store.all())
   const io: AppServer = new Server(httpServer, {
     path: `${options.basePath ?? ''}/socket.io`,
     serveClient: false,
@@ -91,7 +95,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     pingTimeout: 10_000,
   })
 
-  /** 動いているタイマー。ルームを片付けるときと終了時に、まとめて止める */
+  /** 動いているタイマー。部屋を片付けるときと終了時に、まとめて止める */
   const roomTimers = new Map<Room, RoomTimers>()
 
   function timersOf(room: Room): RoomTimers {
@@ -141,7 +145,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     socket.emit('self:state', state)
   }
 
-  /** 今の段階か演出の終わりに合わせて、タイマーを掛け直す。ルームごとに1つだけで、中身は時間が来たときの状態で決まる */
+  /** 今の段階か演出の終わりに合わせて、タイマーを掛け直す。部屋ごとに1つだけで、中身は時間が来たときの状態で決まる */
   function scheduleClock(room: Room) {
     const timers = timersOf(room)
     const at = nextClockAt(room)
@@ -154,18 +158,24 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
         timers.clock = undefined
         advanceByClock(room, Date.now(), timings)
         // 少し早く呼ばれて進まなかった場合も、ここで掛け直される
-        touch(room)
+        changed(room)
       },
       Math.max(0, at - Date.now()),
     )
     timers.clock = { at, timer }
   }
 
-  /** ルームの状態を変えたあとに呼ぶ */
-  function touch(room: Room) {
-    room.lastActiveAt = Date.now()
+  /** 部屋の状態が変わったあとに呼ぶ */
+  function changed(room: Room) {
     scheduleClock(room)
     broadcastSoon(room)
+    save()
+  }
+
+  /** 司会や参加者の操作で変わったときに呼び、部屋の期限を延ばす */
+  function touch(room: Room) {
+    room.lastActiveAt = Date.now()
+    changed(room)
   }
 
   function endSession(connectionId: string | null, reason: SessionEndReason) {
@@ -177,12 +187,18 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   }
 
   function create(socket: AppSocket): Result<{ code: string; token: string }> {
-    // 1つの接続で作れるのは1ルームまで。繰り返し送って上限を埋めるのを防ぐ
+    // 1つの接続で作れるのは1部屋まで。繰り返し送って上限を埋めるのを防ぐ
     if (socket.data.createdRoom || socket.data.session) return fail('invalid_request')
     const room = store.create({ newCode: newRoomCode, hostToken: newSecret(), now: Date.now() })
     if (!room) return fail('too_many_rooms')
     socket.data.createdRoom = true
+    save()
     return { ok: true, code: room.code, token: room.hostToken }
+  }
+
+  function checkRoom(request: Record<string, unknown>): Result {
+    const code = normalizeRoomCode(request.code)
+    return code && store.get(code) ? { ok: true } : fail('room_not_found')
   }
 
   function join(socket: AppSocket, request: Record<string, unknown>): Result<{ token?: string }> {
@@ -200,7 +216,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     const enter = (participant?: Participant) => {
       socket.data.session = { room, role, participant }
       void socket.join(channel(room, role))
-      touch(room)
+      changed(room)
     }
 
     if (role === 'screen') {
@@ -230,6 +246,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
       connectionId: socket.id,
     })
     if (!result.ok) return result
+    room.lastActiveAt = Date.now()
     enter(result.participant)
     sendSelf(room, result.participant)
     return { ok: true, token: result.participant.token }
@@ -263,6 +280,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     if (result.ok) {
       room.lastActiveAt = Date.now()
       broadcastLikesSoon(room)
+      save()
     }
     return result
   }
@@ -277,7 +295,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
         try {
           // タイマーより先に操作が届いても、時間切れを正しく判定する
           const room = socket.data.session?.room
-          if (room && advanceByClock(room, Date.now(), timings)) touch(room)
+          if (room && advanceByClock(room, Date.now(), timings)) changed(room)
           result =
             typeof request === 'object' && request !== null && !Array.isArray(request)
               ? handler(request as Record<string, unknown>)
@@ -291,6 +309,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     }
 
     handle('room:create', () => create(socket))
+    handle('room:check', checkRoom)
     handle('room:join', (request) => join(socket, request))
     const handleHost = (event: keyof ClientToServerEvents, action: (room: Room, request: Record<string, unknown>) => Result) =>
       handle(event, (request) => asHost(socket, (room) => action(room, request)))
@@ -337,16 +356,26 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
 
     socket.on('disconnect', () => {
       const room = socket.data.session?.room
-      if (room && detach(room, socket.id)) touch(room)
+      if (room && detach(room, socket.id)) changed(room)
     })
   })
 
-  const sweepTimer = setInterval(() => {
-    for (const room of store.sweep(Date.now())) {
+  function sweep() {
+    const removed = store.sweep(Date.now())
+    for (const room of removed) {
       clearTimers(room)
       for (const id of connectionIds(room)) endSession(id, 'room_closed')
     }
-  }, SWEEP_INTERVAL_MS)
+    if (removed.length > 0) save()
+  }
+  const sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS)
+
+  // ファイルから読み込んだ部屋の続きを始める
+  sweep()
+  for (const room of store.all()) {
+    resumeClock(room, Date.now(), timings)
+    scheduleClock(room)
+  }
 
   return {
     /** 全接続を閉じ、HTTP サーバーも閉じる */

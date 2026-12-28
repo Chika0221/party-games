@@ -17,10 +17,18 @@ export interface Timings {
   answeringMs: number
   /** 次の回答や結果へ進んだあと、届きかけの「いいね」を受け付ける時間 */
   likeGraceMs: number
+  /** 再起動のあと、端末がつなぎ直すのを待つ時間 */
+  resumeGraceMs: number
   /** 演出の長さの倍率。大画面は常に1倍で動くので、テストで短くするときだけ変える */
   showScale: number
 }
-export const DEFAULT_TIMINGS: Timings = { questionMs: 10_000, answeringMs: 60_000, likeGraceMs: 1_000, showScale: 1 }
+export const DEFAULT_TIMINGS: Timings = {
+  questionMs: 10_000,
+  answeringMs: 60_000,
+  likeGraceMs: 1_000,
+  resumeGraceMs: 5_000,
+  showScale: 1,
+}
 
 const MAX_SLOTS = 8
 
@@ -98,6 +106,16 @@ export function nextClockAt(room: Room): number | null {
   return Math.min(room.endsAt, room.showEndsAt)
 }
 
+/**
+ * 保存した部屋を読み込んだ直後に呼ぶ。止まっている間に締め切りを過ぎていても、
+ * 全員がつなぎ直す前に人数を数えたり、回答を締め切ったりしないようにする。
+ */
+export function resumeClock(room: Room, now: number, timings: Timings) {
+  if ((room.phase === 'question' || room.phase === 'answering') && room.endsAt !== null) {
+    room.endsAt = Math.max(room.endsAt, now + timings.resumeGraceMs)
+  }
+}
+
 /** 時間が来ていれば演出を終えるか次の段階へ進め、変わったかどうかを返す */
 export function advanceByClock(room: Room, now: number, timings: Timings): boolean {
   const showEnded = room.showEndsAt !== null && now >= room.showEndsAt
@@ -108,7 +126,8 @@ export function advanceByClock(room: Room, now: number, timings: Timings): boole
 function advancePhase(room: Room, now: number, timings: Timings): boolean {
   if (room.endsAt === null || now < room.endsAt || !room.round) return false
   if (room.phase === 'question') {
-    room.round.slots = slotsFor(connectedCount(room))
+    // 誰もつながっていないのは、通信かサーバーが止まったとき。戻ってくる人数で決める
+    room.round.slots = slotsFor(connectedCount(room) || room.participants.size)
     enterPhase(room, 'answering', now + timings.answeringMs)
   } else if (room.phase === 'answering') {
     enterPhase(room, 'checking')

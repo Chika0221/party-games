@@ -8,11 +8,12 @@ import { AiMark, DISCLAIMER } from '../../components/chat.tsx'
 import { Countdown } from '../../components/Countdown.tsx'
 import { PhrasedText } from '../../components/PhrasedText.tsx'
 import type { ShowClock } from '../../lib/connection.ts'
+import { joinUrl } from '../../lib/joinUrl.ts'
 import { useShowTime } from '../../lib/show.ts'
 import { fitText, units } from './fitText.ts'
 import { LikeStream } from './LikeStream.tsx'
-import { joinUrl } from './Lobby.tsx'
 import { QuestionComposer } from './QuestionComposer.tsx'
+import { JoinCode } from './stage.tsx'
 import { Thinking } from './Thinking.tsx'
 import { TypedAnswer } from './TypedAnswer.tsx'
 
@@ -46,11 +47,15 @@ export function ChatStage({ room, likes, deadline, show }: ChatStageProps) {
     <main className="screen flex h-dvh flex-col overflow-hidden px-[calc(var(--u)*4)] py-[calc(var(--u)*2)]">
       <header className="flex items-center justify-between" style={{ fontSize: units(1.8) }}>
         <span className="font-bold">第{round.number}ラウンド</span>
-        {presenting && (
-          <span>
-            回答 <b>{presenting.position}</b> / {presenting.count}
-          </span>
-        )}
+        <span className="flex items-baseline gap-[2em]">
+          {presenting && (
+            <span>
+              回答 <b>{presenting.position}</b> / {presenting.count}
+            </span>
+          )}
+          {/* 回答中は、下に QR コードと並べて出す */}
+          {phase !== 'answering' && <JoinCode code={room.code} />}
+        </span>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-[calc(var(--u)*2.4)]">

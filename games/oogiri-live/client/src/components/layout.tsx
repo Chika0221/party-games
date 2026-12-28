@@ -53,16 +53,7 @@ export function ConnectionBanner({ online }: { online: boolean }) {
   )
 }
 
-/** 仕様 9.2 の案内 */
-export function RoomLostNotice() {
-  return (
-    <Notice title="サーバーが再起動しました。ルームを作り直してください">
-      参加者の方は、新しい QR コードが出たら読み取り直してください。長い間使われなかったルームも、自動で片付けられます。
-    </Notice>
-  )
-}
-
-/** 接続が終わった理由の案内。続けられるときは onRetry を呼ぶボタンを出す */
+/** 入れたあとで接続が終わった理由の案内。続けられるときは onRetry を呼ぶボタンを出す */
 export function EndedPage({ reason, onRetry }: { reason: string; onRetry: () => void }) {
   if (reason === 'replaced') {
     return (
@@ -74,12 +65,10 @@ export function EndedPage({ reason, onRetry }: { reason: string; onRetry: () => 
   }
   return (
     <Page>
-      {reason === 'room_not_found' ? (
-        <RoomLostNotice />
-      ) : reason === 'kicked' ? (
-        <Notice title="ルームから退出しました">司会が退出の操作をしました。</Notice>
+      {reason === 'kicked' ? (
+        <Notice title="部屋から退出しました">司会が退出の操作をしました。</Notice>
       ) : (
-        <Notice title="ルームが終了しました">長い間使われなかったため、ルームを片付けました。</Notice>
+        <Notice title="接続が終わりました">うまくつながりませんでした。ページを読み込み直してください。</Notice>
       )}
       <HomeLink />
     </Page>

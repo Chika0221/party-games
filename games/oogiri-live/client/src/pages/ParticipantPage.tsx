@@ -6,8 +6,9 @@ import { Countdown } from '../components/Countdown.tsx'
 import { ConnectionBanner, EndedPage, Page } from '../components/layout.tsx'
 import { NameForm } from '../components/NameForm.tsx'
 import { QuestionForm } from '../components/QuestionForm.tsx'
+import { RoomGate } from '../components/RoomGate.tsx'
 import { Button } from '../components/ui/button.tsx'
-import { useRoomConnection, type SendRequest } from '../lib/connection.ts'
+import { checkRoom, isRoomLost, useRoomConnection, type SendRequest } from '../lib/connection.ts'
 import { loadToken, removeToken, saveToken } from '../lib/tokens.ts'
 import { AnswerForm } from './participant/AnswerForm.tsx'
 import { LikeButton } from './participant/LikeButton.tsx'
@@ -20,19 +21,47 @@ export function ParticipantPage({ code }: { code: string }) {
     return <JoinedView code={code} token={token} onForget={() => setToken(null)} />
   }
   return (
+    <JoinPage
+      code={code}
+      onJoined={(newToken) => {
+        // 保存できなくても、このページを開いている間は遊べる
+        saveToken('participant', code, newToken)
+        setToken(newToken)
+      }}
+    />
+  )
+}
+
+/** 名前を入れて参加する。部屋がなければ、名前を聞く前に知らせる */
+function JoinPage({ code, onJoined }: { code: string; onJoined: (token: string) => void }) {
+  const [state, setState] = useState<'checking' | 'open' | 'lost'>('checking')
+
+  useEffect(() => {
+    let current = true
+    void checkRoom(code).then((result) => {
+      // つながらないときは入力欄を出し、参加するときにもう一度試す
+      if (current) setState(!result.ok && result.error === 'room_not_found' ? 'lost' : 'open')
+    })
+    return () => {
+      current = false
+    }
+  }, [code])
+
+  if (state === 'lost') return <RoomGate page="player" code={code} />
+  if (state === 'checking') {
+    return (
+      <Page>
+        <ConnectionBanner online={false} />
+      </Page>
+    )
+  }
+  return (
     <Page>
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold">AIのふり大喜利に参加する</h1>
-        <p>ルームコード: {code}</p>
+        <p>部屋コード: {code}</p>
       </header>
-      <NameForm
-        code={code}
-        onJoined={(_, newToken) => {
-          // 保存できなくても、このページを開いている間は遊べる
-          saveToken('participant', code, newToken)
-          setToken(newToken)
-        }}
-      />
+      <NameForm code={code} onJoined={onJoined} onRoomLost={() => setState('lost')} />
     </Page>
   )
 }
@@ -52,6 +81,7 @@ function JoinedView({ code, token, onForget }: { code: string; token: string; on
     if (ended === 'invalid_token') onForget()
   }, [ended, code, onForget])
 
+  if (isRoomLost(ended)) return <RoomGate page="player" code={code} />
   if (ended) return <EndedPage reason={ended} onRetry={retry} />
   if (!room || !self) {
     return (

@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { normalizeName, normalizeRoomCode } from '../../../shared/rules.ts'
+import { normalizeName } from '../../../shared/rules.ts'
 import { errorMessage, joinAsNewParticipant } from '../lib/connection.ts'
 import { ErrorText, TextField } from './layout.tsx'
 import { Button } from './ui/button.tsx'
 
-/** 参加の入力欄。code を渡すと名前だけを聞く */
-export function NameForm({ code: fixedCode, onJoined }: { code?: string; onJoined: (code: string, token: string) => void }) {
-  const [codeInput, setCodeInput] = useState('')
+/** 参加するときの名前の入力欄 */
+export function NameForm(props: { code: string; onJoined: (token: string) => void; onRoomLost: () => void }) {
+  const { code, onJoined, onRoomLost } = props
   const [nameInput, setNameInput] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -14,31 +14,19 @@ export function NameForm({ code: fixedCode, onJoined }: { code?: string; onJoine
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (sending) return
-    const code = fixedCode ?? normalizeRoomCode(codeInput)
-    if (!code) return setError('ルームコードは、大画面に出ている6文字を入力してください。')
     const name = normalizeName(nameInput)
     if (!name) return setError(errorMessage('invalid_name'))
     setError('')
     setSending(true)
     const result = await joinAsNewParticipant(code, name)
     setSending(false)
-    if (!result.ok) return setError(errorMessage(result.error))
+    if (!result.ok) return result.error === 'room_not_found' ? onRoomLost() : setError(errorMessage(result.error))
     if (!result.token) return setError(errorMessage('server_error'))
-    onJoined(code, result.token)
+    onJoined(result.token)
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      {!fixedCode && (
-        <TextField
-          label="ルームコード（6文字）"
-          value={codeInput}
-          onChange={(e) => setCodeInput(e.target.value)}
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellCheck={false}
-        />
-      )}
       <TextField
         label="名前（20文字まで）"
         value={nameInput}
@@ -50,7 +38,7 @@ export function NameForm({ code: fixedCode, onJoined }: { code?: string; onJoine
       </p>
       {error && <ErrorText>{error}</ErrorText>}
       <Button type="submit" size="lg" disabled={sending}>
-        {sending ? '参加しています…' : 'ルームに入る'}
+        {sending ? '参加しています…' : '参加する'}
       </Button>
     </form>
   )

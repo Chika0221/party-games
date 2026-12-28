@@ -74,7 +74,7 @@ async function enter(code: string, name: string) {
 
 test('作成して参加すると、司会と大画面に名前が届く', async () => {
   const { code, host } = await openRoom()
-  assert.match(code, /^[ACDEFGHJKMNPQRTUVWXY34679]{6}$/)
+  assert.match(code, /^[ACDEFGHJKMNPQRTUVWXY34679]{4}$/)
   const screen = connect()
   assert.deepEqual(await send(screen, 'room:join', { code, role: 'screen' }), { ok: true })
   const player = await enter(code.toLowerCase(), '  たろう ')
@@ -96,6 +96,14 @@ test('50人が同時に入れて51人目は拒否され、配信はまとめら�
   assert.deepEqual((await enter(code, '51人目')).result, { ok: false, error: 'room_full' })
   await until(() => latest(host, 'host:state')?.participants.length === 50, '50人分の配信')
   assert.ok(host.received.filter((r) => r.event === 'host:state').length < 25, '1人ごとには配信しない')
+})
+
+test('名前を聞く前に、部屋があるかを確かめられる', async () => {
+  const { code } = await openRoom()
+  assert.deepEqual(await send(connect(), 'room:check', { code: ` ${code.toLowerCase()} ` }), { ok: true })
+  for (const wrong of ['AAAA', '', null, {}]) {
+    assert.deepEqual(await send(connect(), 'room:check', { code: wrong }), { ok: false, error: 'room_not_found' })
+  }
 })
 
 test('同じトークンで復帰でき、古い接続は切り離される', async () => {
@@ -173,7 +181,7 @@ test('不正な値を拒否し、サーバーは動き続ける', async () => {
       error: 'invalid_name',
     })
   }
-  assert.deepEqual(await send(client, 'room:join', { code: 'AAAAAA', role: 'screen' }), {
+  assert.deepEqual(await send(client, 'room:join', { code: 'AAAA', role: 'screen' }), {
     ok: false,
     error: 'room_not_found',
   })
@@ -221,7 +229,7 @@ test('効果音は司会だけが変えられ、大画面と司会に届く', as
   assert.ok(player.received.every((r) => r.data.sound === undefined))
 })
 
-test('1つの接続で作れるルームは1つで、全体にも上限がある', async () => {
+test('1つの接続で作れる部屋は1つで、全体にも上限がある', async () => {
   const client = connect()
   assert.equal((await send(client, 'room:create', {})).ok, true)
   assert.equal((await send(client, 'room:create', {})).error, 'invalid_request')
@@ -237,7 +245,7 @@ test('/healthz と画面の URL に直接アクセスできる', async () => {
   const health = await fetch(`${url}/healthz`)
   assert.equal(health.status, 200)
   assert.equal(await health.text(), 'ok')
-  for (const path of ['/', '/room', '/room/ACDEFG', '/host/ACDEFG', '/screen/ACDEFG?x=1']) {
+  for (const path of ['/', '/admin?room=ACDE', '/projector?room=ACDE', '/player', '/player?room=ACDE']) {
     const res = await fetch(url + path)
     assert.equal(res.status, 200, path)
     assert.match(await res.text(), /画面/)
@@ -264,7 +272,7 @@ test('動かしたまま再ビルドしても、新しい画面を開ける', as
     assert.equal((await fetch(base)).status, 503)
     for (const name of ['first', 'second']) {
       build(name)
-      assert.equal(await (await fetch(`${base}/room/ACDEFG`)).text(), name)
+      assert.equal(await (await fetch(`${base}/player?room=ACDE`)).text(), name)
       const asset = await fetch(`${base}/assets/${name}.js`)
       assert.equal(await asset.text(), name)
       assert.match(asset.headers.get('cache-control')!, /immutable/)

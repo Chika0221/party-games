@@ -7,6 +7,18 @@
   "engines": {
     "node": "26.x"
   },
+  "hub": {
+    "title": "AIのふり大喜利",
+    "description": "AI になりきって質問に答え、「いいね」を競う",
+    "people": "50人まで",
+    "server": "server/index.ts",
+    "links": [
+      {
+        "label": "部屋を作る・参加する",
+        "path": "/"
+      }
+    ]
+  },
   "scripts": {
     "dev": "concurrently -k -n server,web \"node --watch server/index.ts\" \"vite\"",
     "build": "vite build",

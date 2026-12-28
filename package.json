@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "workspaces": [
+    "hub",
     "packages/*",
     "template",
     "games/*",
@@ -18,6 +19,8 @@
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "hub:build": "node hub/build.mjs",
+    "hub:start": "NODE_ENV=production node hub/index.mjs"
   }
 }

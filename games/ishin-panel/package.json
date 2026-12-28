@@ -6,6 +6,18 @@
   "engines": {
     "node": ">=22"
   },
+  "hub": {
+    "title": "以心伝心パネル",
+    "description": "味方とそろえて、敵とずらす陣取りゲーム",
+    "people": "12〜40人（60人まで）",
+    "server": "server.mjs",
+    "links": [
+      {
+        "label": "部屋を作る・参加する",
+        "path": "/"
+      }
+    ]
+  },
   "scripts": {
     "dev": "node server.mjs",
     "build": "next build",

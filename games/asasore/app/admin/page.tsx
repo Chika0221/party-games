@@ -16,7 +16,7 @@ function AdminContent() {
   const [editingName, setEditingName] = useState("");
 
   useEffect(() => {
-    const newSocket = io();
+    const newSocket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
     setSocket(newSocket);
 
     // Admin acts basically like a projector observing state

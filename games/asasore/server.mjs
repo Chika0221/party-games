@@ -12,7 +12,7 @@ const rooms = {};
 
 app.prepare().then(() => {
   const httpServer = createServer(handler);
-  const io = new Server(httpServer);
+  const io = new Server(httpServer, { path: `${process.env.BASE_PATH ?? ""}/socket.io` });
 
   io.on("connection", (socket) => {
     console.log("A user connected:", socket.id);
@@ -161,7 +161,7 @@ app.prepare().then(() => {
       console.error(err);
       process.exit(1);
     })
-    .listen(port, () => {
+    .listen(port, process.env.HOST, () => {
       console.log(`> Ready on http://${hostname}:${port}`);
     });
 });

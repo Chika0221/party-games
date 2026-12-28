@@ -152,8 +152,25 @@ export const game = {
 | `PORT` | ポート。初めは 3000 |
 | `SSL_KEY_FILE`、`SSL_CERT_FILE` | 両方あれば https で起動する |
 | `NODE_ENV` | `npm start` が `production` にする |
+| `BASE_PATH`、`HOST` | ハブが入れる。手では使わない |
 
 - スマホから開くときは `npm run build` と `npm start` を使う。`npm run dev` は、Next.js が `localhost` 以外からの開発用の通信を止める
 - 画面のスリープ防止や傾きセンサーは、https でないと使えない。会場で使うなら、証明書を作って環境変数で渡す。証明書と鍵はコミットしない
 - 外部のサービスに置くときは、WebSocket が使えて、1台で動き続けるものを選ぶ。静的な配信や、リクエストごとに起動する環境では動かない
 - `SIGTERM` か `SIGINT` で接続を閉じて終わる
+
+## 12. ハブで動かす
+
+リポジトリのハブ（`hub/`）は、全ゲームを1つのアドレスにまとめ、このゲームを `/<フォルダ名>` で動かす。一覧に出す内容と起動するファイルは、`package.json` の `hub` に書く。`hub` を消すと一覧に載らない。
+
+| 項目 | 内容 |
+| --- | --- |
+| `title`、`description`、`people` | 題名、短い説明、人数の目安 |
+| `note` | 始める前に知っておくこと。なくてもよい |
+| `server` | 起動するファイル |
+| `links` | 一覧のボタン。`{ label, path }` で、先頭が主なボタンになる |
+
+- ハブ用のビルドでは `BASE_PATH` に `/<フォルダ名>` が入り、結果は `.next-hub` に分かれる。単独のときは空で、`.next` に入る
+- `next/link` と `next/navigation` には、Next.js が自動で付ける。`<a href>`、`fetch`、`new Audio`、`public/` のファイルには、画面側なら `process.env.NEXT_PUBLIC_BASE_PATH`、サーバー側なら `process.env.BASE_PATH` を自分で付ける。Socket.IO と `playerUrl` は party-kit が付ける
+- ハブは一度に1作だけ動かす。ほかのゲームに替わるか終了すると、`SIGTERM` で止まり、部屋は消える
+- 止まった後は、開いたままの画面が再接続を試みても動き出さない。画面を読み込み直すと、案内のページになる

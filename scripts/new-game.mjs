@@ -6,7 +6,7 @@ const TEMPLATE_NAME = "game-template";
 const NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const NAME_MAX = 40;
 /** 複製しないもの。生成物と、手元だけの秘密。 */
-const SKIP = /^(node_modules|\.next|coverage|next-env\.d\.ts|\.env.*|.*\.(tsbuildinfo|pem))$/;
+const SKIP = /^(node_modules|\.next|\.next-hub|coverage|next-env\.d\.ts|\.env.*|.*\.(tsbuildinfo|pem))$/;
 
 const root = join(import.meta.dirname, "..");
 const template = join(root, "template");

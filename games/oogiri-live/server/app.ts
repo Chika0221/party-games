@@ -19,7 +19,10 @@ export function createApp(options: { distDir: string } & RealtimeOptions) {
     },
   })
 
+  const basePath = options.basePath ?? ''
   const httpServer = createServer((req, res) => {
+    // 画面のファイルは /ゲーム名 を外して探す
+    if (basePath && req.url?.startsWith(basePath)) req.url = req.url.slice(basePath.length).replace(/^(?!\/)/, '/')
     const sendText = (status: number, body: string) => {
       res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(body)
     }

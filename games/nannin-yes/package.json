@@ -6,6 +6,18 @@
   "engines": {
     "node": ">=22"
   },
+  "hub": {
+    "title": "なんにんイエス？",
+    "description": "会場の何人が YES と答えたかを当てる",
+    "people": "10〜40人（60人まで）",
+    "server": "server.mjs",
+    "links": [
+      {
+        "label": "部屋を作る・参加する",
+        "path": "/"
+      }
+    ]
+  },
   "scripts": {
     "dev": "node server.mjs",
     "build": "next build",

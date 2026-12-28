@@ -26,7 +26,7 @@ const MAX_ANSWER_LENGTH = 100;
 const MAX_DRAWING_BYTES = 200 * 1024;
 const DRAWING_DATA_URL_PREFIX = "data:image/png;base64,";
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const DRAWING_PATH = "/answer-drawing";
+const DRAWING_PATH = `${process.env.BASE_PATH ?? ""}/answer-drawing`;
 const MAX_TOPIC_LENGTH = 200;
 const MAX_TOKEN_LENGTH = 100;
 // 100人が同時に送信しても毎回全員へ配信しないよう、配信をまとめる間隔
@@ -230,7 +230,7 @@ app.prepare().then(() => {
         if (req.url?.startsWith(`${DRAWING_PATH}?`)) serveDrawing(req, res);
         else handler(req, res);
       });
-  const io = new Server(httpServer);
+  const io = new Server(httpServer, { path: `${process.env.BASE_PATH ?? ""}/socket.io` });
   const pendingBroadcasts = new Map();
 
   const viewersRoom = (roomId) => `${roomId}:viewers`;
@@ -601,7 +601,7 @@ app.prepare().then(() => {
       console.error(err);
       process.exit(1);
     })
-    .listen(port, () => {
+    .listen(port, process.env.HOST, () => {
       const scheme = useHttps ? "https" : "http";
       console.log(`> Ready on ${scheme}://${hostname}:${port}`);
       lanAddresses().forEach((address) => console.log(`> LAN:      ${scheme}://${address}:${port}`));

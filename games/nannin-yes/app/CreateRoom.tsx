@@ -17,7 +17,7 @@ export function CreateRoom() {
   async function create() {
     setBusy(true);
     setError("");
-    const socket = io();
+    const socket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
     // つながらないときも「作成中」のまま止めない。
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 6000);

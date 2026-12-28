@@ -39,7 +39,7 @@ export function uploadId(ref) {
 /** ボード画面が読み込む場所 @param {string} ref */
 export function mediaSrc(ref) {
   const id = uploadId(ref);
-  return id ? `/media/${id}` : ref;
+  return id ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/media/${id}` : ref;
 }
 
 /**

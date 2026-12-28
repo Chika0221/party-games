@@ -29,7 +29,7 @@ export function useRoom<R extends keyof Views>(role: R, code: string) {
   const [view, setView] = useState<Views[R] | null>(null);
 
   useEffect(() => {
-    const socket = io();
+    const socket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
     socketRef.current = socket;
 
     async function enter() {

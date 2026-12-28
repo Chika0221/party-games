@@ -1,0 +1,19 @@
+# Render の無料プランに、全ゲームを1つのサービスとして置く。使い方は README の「1回のデプロイで全部を使う」。
+services:
+  - type: web
+    name: party-games
+    runtime: node
+    plan: free
+    # 後から変えられない。日本から一番近い場所。
+    region: singapore
+    # npm run を挟まないのは、終了の合図をハブへ確実に届け、メモリも節約するため。
+    buildCommand: npm ci --include=dev && npm run hub:build
+    startCommand: node hub/index.mjs
+    # ゲームを起動しない、軽い返事。
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      # 512MB に収めるため、一度に動かすのは1作だけ。
+      - key: HUB_MAX_GAMES
+        value: "1"

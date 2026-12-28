@@ -89,8 +89,9 @@ const mb = (bytes) => `${Math.floor(bytes / 1024 / 1024)}MB`;
 
 /** アップロードされた素材を、サーバーのメモリに一時保存する */
 export class MediaStore {
-  /** @param {{ maxBytes?: number, totalBytes?: number, maxCount?: number }} [limits] */
-  constructor({ maxBytes = ASSET_MAX_BYTES, totalBytes = ASSETS_TOTAL_BYTES, maxCount = ASSETS_MAX_COUNT } = {}) {
+  /** @param {{ maxBytes?: number, totalBytes?: number, maxCount?: number, basePath?: string }} [options] basePath はハブから動かすときの /ゲーム名 */
+  constructor({ maxBytes = ASSET_MAX_BYTES, totalBytes = ASSETS_TOTAL_BYTES, maxCount = ASSETS_MAX_COUNT, basePath = "" } = {}) {
+    this.basePath = basePath;
     this.limits = { maxBytes, totalBytes, maxCount };
     /** @type {Map<string, StoredAsset>} */
     this.assets = new Map();
@@ -125,7 +126,9 @@ export class MediaStore {
    * @param {import("node:http").ServerResponse} res
    */
   handle(req, res) {
-    const path = (req.url ?? "").split("?")[0];
+    const fullPath = (req.url ?? "").split("?")[0];
+    if (!fullPath.startsWith(this.basePath)) return false;
+    const path = fullPath.slice(this.basePath.length);
     if (path !== "/media" && !path.startsWith("/media/")) return false;
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");

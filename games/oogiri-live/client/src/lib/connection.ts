@@ -32,6 +32,7 @@ const TIMEOUT_MS = 10_000
 
 const openSocket = (): AppSocket =>
   io({
+    path: `${import.meta.env.BASE_URL}socket.io`,
     transports: ['websocket', 'polling'],
     // WebSocket でつながらないときに、次の方式を試す
     tryAllTransports: true,

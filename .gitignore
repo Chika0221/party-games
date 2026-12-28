@@ -6,3 +6,5 @@ next-env.d.ts
 *.pem
 .DS_Store
 npm-debug.log*
+.next-hub/
+dist-hub/

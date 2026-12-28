@@ -3,6 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "hub": {
+    "title": "朝からそれ正解",
+    "description": "お題に全員で答え、順番にオープンする。正解は司会者が決める",
+    "people": "2人から",
+    "note": "部屋の名前は自由に決められます。同じ名前を入れた人どうしが、同じ部屋になります。",
+    "server": "server.mjs",
+    "links": [
+      {
+        "label": "参加・大画面",
+        "path": "/"
+      },
+      {
+        "label": "司会する",
+        "path": "/admin"
+      }
+    ]
+  },
   "scripts": {
     "dev": "node server.mjs",
     "build": "next build",

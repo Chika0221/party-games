@@ -56,6 +56,8 @@ interface SocketData {
 }
 
 export interface RealtimeOptions {
+  /** ハブから動かすときの /ゲーム名。単独なら空 */
+  basePath?: string
   store?: RoomStore
   /** テストで待ち時間を短くするときに渡す */
   timings?: Partial<Timings>
@@ -81,6 +83,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
   const store = options.store ?? new RoomStore()
   const timings = { ...DEFAULT_TIMINGS, ...options.timings }
   const io: AppServer = new Server(httpServer, {
+    path: `${options.basePath ?? ''}/socket.io`,
     serveClient: false,
     maxHttpBufferSize: 16 * 1024,
     // スマホの通信が切れたことに、最長25秒ほどで気づけるようにする

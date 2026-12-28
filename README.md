@@ -52,4 +52,14 @@ npm test                   # workspaces 全部
 
 ## 道具
 
-`node scripts/make-buzzer-sounds.mjs <出力先>` で、早押し音と不正解音の WAV を計算で作れます。
+`node scripts/make-buzzer-sounds.mjs <出力先>` で、早押し音と不正解音の WAV を計算で作れます。attack25 の音はこれで作っています。
+
+## ライセンス
+
+コードは [MIT License](LICENSE) です。attack25 の効果音は自作なので、MIT に含みます。次のものは例外です。
+
+| もの | 扱い |
+| --- | --- |
+| `games/nannin-yes/public/audio/` の3音 | MIT の対象外。[効果音ラボ](https://soundeffect-lab.info/) の規約に従う。音声だけの再配布はできない（[CREDITS.md](games/nannin-yes/public/audio/CREDITS.md)） |
+| `games/oogiri-live/client/src/assets/sounds/` の音 | CC0 1.0（[CREDITS.md](games/oogiri-live/client/src/assets/sounds/CREDITS.md)） |
+| `games/oogiri-live/client/src/components/ui/` | [shadcn/ui](https://github.com/shadcn-ui/ui) のコードをもとにしている。shadcn/ui も MIT |

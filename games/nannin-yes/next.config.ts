@@ -1,8 +1,9 @@
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // 上の階層にある別の package-lock.json を、このアプリの根元と間違えないようにする。
-  turbopack: { root: import.meta.dirname },
+  // 依存はリポジトリの根元に入る。上の階層にある無関係な package-lock.json は見ない。
+  turbopack: { root: join(import.meta.dirname, "../..") },
 };
 
 export default nextConfig;

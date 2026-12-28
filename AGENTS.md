@@ -9,11 +9,12 @@
 - `games/*`: 各ゲーム。独自の `AGENTS.md` があれば、それも読む
 - `scripts`: リポジトリ全体の道具
 
-`games/asasore` と `games/oogiri-live` は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
+`games/` の asasore・oogiri・attack25・nannin-yes・oogiri-live は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
 
 ## 決まり
 
 - 依存はリポジトリの根元で `npm install` する。party-kit と、それを使うゲームは、React を同じ版にそろえる。ずれると React が二重に読み込まれて画面が動かない
+- workspaces のゲームには `package-lock.json` を置かない（根元の1つだけを使う）。`next.config.ts` の `turbopack.root` はリポジトリの根元にする
 - party-kit に入れるのは、複数のゲームで実際に使うものだけにする
 - party-kit を変えたら、template と、party-kit を使う全ゲームのテストとビルドを通す。通信やAPIが変わるなら `template/docs/implementation.md` も直す
 - template を変えたら、`npm run new` で仮のゲームを作ってビルドできるか確かめ、仮のゲームは消す

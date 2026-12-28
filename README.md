@@ -7,6 +7,9 @@
 | [packages/party-kit](packages/party-kit) | 共通部品。サーバーの起動、部屋の作成・参加・再接続、司会者の認証、QRコード |
 | [template](template) | 新しいゲームのひな形。小さなゲームとして動く |
 | [games/asasore](games/asasore) | 朝それ（Next.js） |
+| [games/oogiri](games/oogiri) | 大喜利（Next.js） |
+| [games/attack25](games/attack25) | アタック25形式の早押しクイズ（Next.js） |
+| [games/nannin-yes](games/nannin-yes) | なんにんイエス？（Next.js） |
 | [games/oogiri-live](games/oogiri-live) | AIのふり大喜利（Vite） |
 
 取り込んだゲームは元のコードのままで、まだ party-kit を使っていません。

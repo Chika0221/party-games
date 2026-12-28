@@ -12,15 +12,23 @@
 - `hub`: 全ゲームを1つのポートで動かす入口。ゲームごとに子プロセスを起動して中継する。Render の設定は `render.yaml`
 - `scripts`: リポジトリ全体の道具
 
-`games/` の asasore・attack25・nannin-yes・oogiri-live は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
+画面は React + Vite、サーバーは Node.js + Socket.IO。oogiri-live 以外は party-kit を使う。oogiri-live は React の版が違うため workspaces に入れず、party-kit も読み込まない。中で `npm ci` して使う。部屋コードや保存の決まりは party-kit と同じにしてあるので、片方を変えたらもう片方もそろえる。
 
-`games/ishin-panel` は履歴なしで取り込んだもので、こちらも party-kit をまだ使っていない。
+## 標準の方式
+
+どのゲームも、次の形にそろえる。
+
+- トップで部屋を作り、参加者は4文字の部屋コードかQRコードで入る
+- 画面は `/admin`（司会）、`/projector`（大画面）、`/player`（参加者）。部屋は `?room=コード` で渡す
+- 司会ができるのは、部屋を作った端末だけ。サーバーがトークンで確かめる
+- 切断や再読み込みをしても、同じ端末なら自動で復帰する
+- 部屋は `data/` に保存し、サーバーを起動し直しても続きから遊べる
 
 ## 決まり
 
 - 依存はリポジトリの根元で `npm install` する。party-kit と、それを使うゲームは、React を同じ版にそろえる。ずれると React が二重に読み込まれて画面が動かない
-- workspaces のゲームには `package-lock.json` を置かない（根元の1つだけを使う）。`next.config.ts` の `turbopack.root` はリポジトリの根元にする
-- どのゲームも、単独（`/`）とハブ（`/<ゲーム名>`）の両方で動くようにする。Next.js の `Link` と `router` 以外で URL を書くところ（`<a href>`、`fetch`、`Audio`、`io()`、QRコード、サーバーの経路）には `BASE_PATH` を付ける。詳しくは `template/docs/implementation.md` の「ハブで動かす」
+- workspaces のゲームには `package-lock.json` を置かない（根元の1つだけを使う）
+- どのゲームも、単独（`/`）とハブ（`/<ゲーム名>`）の両方で動くようにする。party-kit の `Link`・`navigate`・`playerUrl` 以外で URL を書くところ（`<a href>`、`fetch`、`Audio`、サーバーの経路）には、画面なら `withBase`、サーバーなら `BASE_PATH` を付ける。詳しくは `template/docs/implementation.md` の「ハブで動かす」
 - 同じアドレスに全ゲームが載るので、localStorage と sessionStorage のキーはゲーム名で始める
 - ハブは無料プランの512MBで、1作ずつ動かす前提。GET だけでゲームを起動・停止させない
 - party-kit に入れるのは、複数のゲームで実際に使うものだけにする
@@ -36,7 +44,7 @@
 
 ```bash
 npm run lint -w <名前>
-npm run typecheck -w <名前>   # party-kit、template、template から作ったゲームだけ
+npm run typecheck -w <名前>   # build は型を確かめないので、必ず通す
 npm test -w <名前>
 npm run build -w <名前>
 npm test -w party-hub             # hub を変えたとき

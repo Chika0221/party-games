@@ -5,9 +5,9 @@ import { connect, createServer } from "node:net";
 import { createInterface } from "node:readline";
 
 const LOCAL = "127.0.0.1";
-/** 無料プランの CPU では Next.js の起動に時間がかかる。 */
+/** 無料プランの CPU では起動に時間がかかる。 */
 const START_TIMEOUT_MS = 180_000;
-/** nannin-yes は保存に最長5秒かける。それより長く待つ。 */
+/** ゲームは部屋の保存に最長5秒かける。それより長く待つ。 */
 const KILL_AFTER_MS = 10_000;
 
 /** @typedef {import("./games.mjs").Game} Game */

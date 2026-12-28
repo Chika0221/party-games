@@ -1,0 +1,33 @@
+# party-games
+
+基本的に日本語で回答してください。
+
+## 構成
+
+- `packages/party-kit`: 共通部品。ゲーム固有の決まりは入れない
+- `template`: 新作のひな形。`npm run new -- <名前>` で `games/<名前>` に複製する
+- `games/*`: 各ゲーム。独自の `AGENTS.md` があれば、それも読む
+- `scripts`: リポジトリ全体の道具
+
+`games/asasore` と `games/oogiri-live` は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
+
+## 決まり
+
+- 依存はリポジトリの根元で `npm install` する。party-kit と、それを使うゲームは、React を同じ版にそろえる。ずれると React が二重に読み込まれて画面が動かない
+- party-kit に入れるのは、複数のゲームで実際に使うものだけにする
+- party-kit を変えたら、template と、party-kit を使う全ゲームのテストとビルドを通す。通信やAPIが変わるなら `template/docs/implementation.md` も直す
+- template を変えたら、`npm run new` で仮のゲームを作ってビルドできるか確かめ、仮のゲームは消す
+
+## 公開リポジトリとしての決まり
+
+- 個人のパス、メールアドレス、実際のIPアドレス、合言葉、鍵を、コード・文書・コミット文に書かない
+- 音声・画像・フォントは、再配布できると確認した素材だけを入れ、出どころを同じフォルダの `CREDITS.md` に書く。手本は `games/oogiri-live/client/src/assets/sounds/CREDITS.md`。「無料で使える」だけでは再配布できるとは限らない
+
+## 確認
+
+```bash
+npm run lint -w <名前>
+npm run typecheck -w <名前>
+npm test -w <名前>
+npm run build -w <名前>
+```

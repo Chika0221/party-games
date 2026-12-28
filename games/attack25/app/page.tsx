@@ -66,7 +66,7 @@ export default function BoardPage() {
       lastBuzzSeq.current = buzzed?.seq ?? lastBuzzSeq.current ?? 0;
     },
     events: {
-      wrongAnswer: () => playSound("but.mp3"),
+      wrongAnswer: () => playSound("but.wav"),
       correctAnswer: ({ name, color }: { name: string; color: number }) =>
         showEffect({ kind: "correct", name, color }),
       attackChance: () => showEffect({ kind: "attackChance" }),

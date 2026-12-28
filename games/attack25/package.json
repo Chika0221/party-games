@@ -3,6 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "hub": {
+    "title": "ATTACK 25",
+    "description": "25枚のパネルを奪い合う早押しクイズ",
+    "people": "4人（4色）で対戦",
+    "note": "部屋はなく、全体で1ゲームです。司会画面は誰でも開けるので、URL を知らせる相手に気をつけてください。",
+    "server": "server.js",
+    "links": [
+      {
+        "label": "大画面",
+        "path": "/"
+      },
+      {
+        "label": "司会する",
+        "path": "/admin"
+      },
+      {
+        "label": "参加する",
+        "path": "/player"
+      }
+    ]
+  },
   "scripts": {
     "dev": "node server.js",
     "build": "next build",

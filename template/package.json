@@ -3,6 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
+  "hub": {
+    "title": "新しいゲーム",
+    "description": "お題に答えて、みんなで見せ合うゲーム",
+    "people": "60人まで",
+    "server": "server.mjs",
+    "links": [
+      {
+        "label": "部屋を作る・参加する",
+        "path": "/"
+      }
+    ]
+  },
   "scripts": {
     "dev": "node server.mjs",
     "build": "next build",

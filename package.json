@@ -9,7 +9,8 @@
   "workspaces": [
     "packages/*",
     "template",
-    "games/*"
+    "games/*",
+    "!games/oogiri-live"
   ],
   "scripts": {
     "new": "node scripts/new-game.mjs",

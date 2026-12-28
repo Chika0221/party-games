@@ -1,14 +1,9 @@
-"use client";
-
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { RoomStatus } from "party-kit/client";
+import { Link, navigate, type RoomStatus } from "party-kit/client";
 import { CODE_LENGTH, normalizeCode } from "party-kit/shared";
 
 /** 部屋コードを入れて、指定の画面へ移る。 */
 export function CodeForm({ path, label }: { path: string; label: string }) {
-  const router = useRouter();
   const [value, setValue] = useState("");
   const code = normalizeCode(value);
   const ready = [...code].length === CODE_LENGTH;
@@ -17,7 +12,7 @@ export function CodeForm({ path, label }: { path: string; label: string }) {
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready) router.push(`${path}?room=${encodeURIComponent(code)}`);
+        if (ready) navigate(`${path}?room=${encodeURIComponent(code)}`);
       }}
     >
       <label className="font-bold">

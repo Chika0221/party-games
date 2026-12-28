@@ -6,7 +6,7 @@ const TEMPLATE_NAME = "game-template";
 const NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const NAME_MAX = 40;
 /** 複製しないもの。生成物と、手元だけの秘密。 */
-const SKIP = /^(node_modules|\.next|\.next-hub|coverage|next-env\.d\.ts|\.env.*|.*\.(tsbuildinfo|pem))$/;
+const SKIP = /^(node_modules|dist|dist-hub|data|coverage|\.env.*|.*\.(tsbuildinfo|pem))$/;
 
 const root = join(import.meta.dirname, "..");
 const template = join(root, "template");
@@ -32,19 +32,12 @@ if (name === "party-games" || Object.keys(packages).some((path) => path.endsWith
 cpSync(template, target, { recursive: true, filter: (source) => !SKIP.test(basename(source)) });
 
 for (const entry of readdirSync(target, { recursive: true, withFileTypes: true })) {
-  if (!entry.isFile() || !/\.(json|md|mjs|ts|tsx)$/.test(entry.name)) continue;
+  if (!entry.isFile() || !/\.(html|json|md|mjs|ts|tsx)$/.test(entry.name)) continue;
   const file = join(entry.parentPath, entry.name);
   const before = readFileSync(file, "utf8");
   const after = before.replaceAll(TEMPLATE_NAME, name);
   if (after !== before) writeFileSync(file, after);
 }
-
-// template/ と games/<名前>/ では、リポジトリの根元までの深さが違う。
-const config = join(target, "next.config.ts");
-const source = readFileSync(config, "utf8");
-const moved = source.replace('import.meta.dirname, "..")', 'import.meta.dirname, "../..")');
-if (moved === source) stop("next.config.ts の turbopack.root を書き換えられませんでした。手で直してください");
-writeFileSync(config, moved);
 
 console.log(`games/${name} を作りました。次にすること:
   npm install

@@ -2,7 +2,7 @@ import { GAME_DESCRIPTION, GAME_TITLE } from "@/shared/constants.mjs";
 import { CodeForm } from "./components/RoomGate";
 import { CreateRoom } from "./CreateRoom";
 
-export default function Home() {
+export function Home() {
   return (
     <main className="mx-auto grid max-w-md gap-5 p-4 pt-12">
       <header>

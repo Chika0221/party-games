@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { useRoom } from "@/app/lib/party";

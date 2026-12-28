@@ -1,5 +1,6 @@
-import next from "next";
+import { join } from "node:path";
 import { startServer } from "party-kit/server";
 import { game } from "./server/game.mjs";
 
-await startServer({ next, game });
+const root = import.meta.dirname;
+await startServer({ root, game, dataDir: join(root, "data") });

@@ -17,7 +17,6 @@ export function FullScreenMessage({ children }: { children: React.ReactNode }) {
 export function QuestionCard({ topic }: { topic: string }) {
   return (
     <section className="bg-surface brutal-border brutal-shadow p-4 flex flex-col gap-1 rounded-md relative overflow-hidden">
-      <span className="font-space-grotesk font-bold text-secondary text-sm">CURRENT QUESTION</span>
       <h2 className="font-sans text-2xl font-medium leading-tight whitespace-pre-wrap">
         {topic || "お題を待っています..."}
       </h2>
@@ -82,7 +81,6 @@ export function ResultList({ state }: { state: RoomState }) {
 
   return (
     <section className="flex flex-col gap-3 mt-4">
-      <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-widest">BEST ANSWER</span>
       {bestPlayers.length === 0 && (
         <div className="bg-white brutal-border p-6 rounded-md text-center font-sans text-on-surface-variant">
           投票がありませんでした

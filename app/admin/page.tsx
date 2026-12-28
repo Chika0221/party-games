@@ -96,7 +96,7 @@ function AdminContent() {
       <section className="w-full max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Game Controls */}
         <div className="bg-white p-6 rounded-xl brutal-border brutal-shadow flex flex-col gap-6">
-          <h2 className="text-xl font-bold border-b-2 border-outline pb-2">進行管理 (Controls)</h2>
+          <h2 className="text-xl font-bold border-b-2 border-outline pb-2">進行管理</h2>
 
           <div className="flex flex-col gap-2">
             <label className="font-bold">新しいお題</label>
@@ -117,10 +117,10 @@ function AdminContent() {
 
           <div className="flex gap-4 mt-4">
             <button onClick={() => emit("open_all")} disabled={phase !== "answering"} className="disabled:opacity-50 disabled:pointer-events-none flex-1 bg-secondary-container text-on-secondary-container brutal-border brutal-shadow-sm font-bold py-3 rounded-md hover:translate-y-[-2px] transition-transform">
-              ALL OPEN (一斉オープン)
+              一斉オープン
             </button>
             <button onClick={() => emit("reset_all")} className="flex-1 bg-error-container text-on-error-container brutal-border brutal-shadow-sm font-bold py-3 rounded-md hover:translate-y-[-2px] transition-transform">
-              RESET (回答リセット)
+              回答リセット
             </button>
           </div>
 
@@ -131,7 +131,7 @@ function AdminContent() {
 
         {/* Voting */}
         <div className="bg-white p-6 rounded-xl brutal-border brutal-shadow flex flex-col gap-6">
-          <h2 className="text-xl font-bold border-b-2 border-outline pb-2">投票 (Best Answer)</h2>
+          <h2 className="text-xl font-bold border-b-2 border-outline pb-2">投票</h2>
 
           {phase === "answering" && (
             <button

@@ -224,14 +224,12 @@ function PlayerContent() {
         {/* Game Status Header */}
         <header className="flex justify-between items-end pt-4">
           <div className="flex flex-col">
-            <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-tighter mb-2">PLAYER No.</span>
             <div className="w-24 h-24 bg-primary-container brutal-border brutal-shadow-sm flex items-center justify-center rounded-md">
               <span className="font-anton text-5xl text-on-primary-container">{me.player_number}</span>
             </div>
           </div>
 
           <div className="flex flex-col items-end">
-            <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-tighter mb-2">STATUS</span>
             <div className="bg-surface brutal-border brutal-shadow-sm px-4 py-2 flex items-center gap-2 rounded-md">
               {statusLabel === 'THINKING' || statusLabel === 'VOTING' ? (
                 <span className="w-4 h-4 rounded-full bg-secondary-container" />
@@ -257,20 +255,17 @@ function PlayerContent() {
 
         {phase === 'answering' && me.status === 'thinking' && (
           <section className="flex flex-col gap-2 mt-4 flex-1">
-            <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-widest">YOUR ANSWER</span>
             <textarea
               value={answer}
               onChange={e => setAnswer(e.target.value)}
               maxLength={100}
               className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 font-anton text-3xl outline-none resize-none rounded-md focus:brutal-shadow-sm transition-shadow"
-              placeholder="TYPE HERE..."
             />
           </section>
         )}
 
         {phase === 'answering' && me.status !== 'thinking' && (
           <section className="flex flex-col gap-2 mt-4 flex-1">
-            <span className="font-space-grotesk font-bold text-on-surface-variant text-sm tracking-widest">YOUR ANSWER</span>
             <div className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 flex items-center justify-center rounded-md">
                <span className="font-anton text-4xl text-center break-all">{myAnswer}</span>
             </div>
@@ -308,11 +303,6 @@ function PlayerContent() {
                 {phase === 'voting' ? (hasVoted ? 'VOTED' : 'VOTE NOW') : phase === 'result' ? `YOUR VOTES: ${me.votes ?? 0}` : 'OPENED'}
               </span>
             </button>
-          )}
-          {phase === 'answering' && me.status === 'answered' && (
-            <span className="text-center font-space-grotesk font-bold text-on-surface-variant text-sm opacity-60">
-              TAP TO SHOW YOUR ANSWER TO THE ROOM
-            </span>
           )}
           {phase === 'voting' && (
             <span className="text-center font-space-grotesk font-bold text-on-surface-variant text-sm opacity-60">

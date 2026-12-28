@@ -362,6 +362,9 @@ export function applyHostAction(room, action) {
 const COUNT_PHASES = new Set(["reveal_count", "reveal_winners", "reveal_generations", "ranking"]);
 const SCORE_PHASES = new Set(["reveal_winners", "reveal_generations", "ranking"]);
 
+/** 手元の端末に、本人の予想だけを見せる場面。 */
+const GUESS_PHASES = new Set(["closed", "reveal_count"]);
+
 /** 最終問題の加点から優勝の発表まで、合計点は誰にも送らない。順位が先に分かってしまう。 */
 const hidesScores = (room) =>
   room.phase in FINAL_RANKS || Boolean(room.round?.isFinal && SCORE_PHASES.has(room.phase));
@@ -450,6 +453,15 @@ export function buildHostView(room, connectedTokens) {
   };
 }
 
+/** 発表を待つ間の、本人の予想。当たり外れが分かるものは入れない。 */
+function buildOwnGuess(room, player) {
+  const result = room.round?.result;
+  if (!result || !GUESS_PHASES.has(room.phase)) return null;
+  const score = result.scores.find((item) => item.id === player.id);
+  if (score) return { status: "answered", guess: score.guess };
+  return { status: result.memberIds.has(player.id) ? "missed" : "late", guess: null };
+}
+
 function buildOwnResult(room, player) {
   const result = room.round?.result;
   if (!result || !SCORE_PHASES.has(room.phase)) return null;
@@ -473,6 +485,7 @@ export function buildPlayerView(room, deviceToken) {
         name: player.name,
         score: hidesScores(room) ? null : player.score,
         answered: hasAnswered(room, player),
+        ownGuess: buildOwnGuess(room, player),
         result: buildOwnResult(room, player),
         rank: ranking.find((item) => item.id === player.id)?.rank ?? null,
       })),

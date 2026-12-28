@@ -49,8 +49,10 @@ export type ProjectorView = Common &
 export type HostPlayer = { id: string; name: string; score: number | null; answered: boolean; connected: boolean };
 export type HostView = Common & Reveal & { role: "host"; players: HostPlayer[]; topics: Topic[] };
 
+type AnswerStatus = "answered" | "missed" | "late";
+export type OwnGuess = { status: AnswerStatus; guess: number | null };
 export type OwnResult = {
-  status: "answered" | "missed" | "late";
+  status: AnswerStatus;
   guess: number | null;
   place: Place | null;
   points: number;
@@ -60,6 +62,8 @@ export type Me = {
   name: string;
   score: number | null;
   answered: boolean;
+  /** 締め切りから人数の発表までだけ届く。 */
+  ownGuess: OwnGuess | null;
   result: OwnResult | null;
   rank: number | null;
 };

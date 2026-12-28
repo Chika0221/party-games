@@ -163,6 +163,7 @@
   .me-score { flex: none; }
   .me-score b { font-family: var(--font-show); font-size: 1.6rem; margin-right: 10px; font-weight: 900; }
   .me-result b { flex: none; color: var(--color-ink); font-family: var(--font-show); font-size: 1.7rem; font-weight: 900; }
+  .me-guess { font-size: 1.3rem; font-weight: 700; }
   .phone-answer { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 1.3rem; }
   .phone-answer svg { width: 1.5em; color: var(--color-yes); align-self: center; }
   .phone-answer b { font-family: var(--font-show); font-size: 3.6rem; line-height: 1.2; font-weight: 900; }

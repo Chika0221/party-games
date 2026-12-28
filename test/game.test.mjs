@@ -158,7 +158,7 @@ describe("秘密の保護", () => {
 
   test("YES/NO を入れ替えても、締切までの送信内容はまったく同じ", () => {
     const run = (flip) => {
-      const answers = TWELVE.map(([g, yes, guess]) => (guess === undefined ? [g] : [g, flip ? !yes : yes, flip ? 1 : guess]));
+      const answers = TWELVE.map(([g, yes, guess]) => (guess === undefined ? [g] : [g, flip ? !yes : yes, guess]));
       const room = setup(answers);
       start(room);
       answerAll(room, answers);
@@ -167,6 +167,36 @@ describe("秘密の保護", () => {
       return [before, JSON.stringify(allViews(room))];
     };
     assert.deepEqual(run(false), run(true));
+  });
+
+  test("予想は締め切ってから、本人の端末にだけ送る", () => {
+    const run = (guess) => {
+      const answers = [["teen", true, guess], ["teen", false, 1], ["teen"]];
+      const room = setup(answers);
+      start(room);
+      answerAll(room, answers);
+      return room;
+    };
+    const [a, b] = [run(0), run(2)];
+    const own = (room, index) => buildPlayerView(room, `DEVICE-SECRET-${index}`).me[0].ownGuess;
+    assert.deepEqual(allViews(a), allViews(b), "回答中は誰にも送らない");
+    for (const room of [a, b]) {
+      close(room);
+      addPlayer(room, { id: "late", deviceToken: "DEVICE-SECRET-3", name: "おそい", generation: "teen" });
+    }
+    for (const phase of ["closed", "reveal_count"]) {
+      assert.equal(a.phase, phase);
+      assert.deepEqual(own(a, 0), { status: "answered", guess: 0 });
+      assert.deepEqual(own(b, 0), { status: "answered", guess: 2 });
+      assert.deepEqual(own(a, 2), { status: "missed", guess: null });
+      assert.deepEqual(own(a, 3), { status: "late", guess: null });
+      const others = (room) => allViews(room).filter((view) => view.me?.[0].id !== "p0");
+      assert.deepEqual(others(a), others(b), "ほかの受信者には違いが出ない");
+      const view = buildPlayerView(a, "DEVICE-SECRET-0");
+      assert.deepEqual([view.yesCount, view.me[0].result, view.me[0].score], [null, null, 0]);
+      for (const room of [a, b]) advance(room);
+    }
+    assert.equal(own(a, 0), null);
   });
 
   test("発表は段階どおりで、先の内容を送らない", () => {

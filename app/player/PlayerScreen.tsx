@@ -236,7 +236,7 @@ function Waiting({ view, onAdd }: { view: PlayerView; onAdd: () => void }) {
       )}
       <ul className="me-list">
         {view.me.map((me) => (
-          <MeRow key={me.id} me={me} />
+          <MeRow key={me.id} me={me} isFinal={view.round?.isFinal ?? false} />
         ))}
       </ul>
       {!FINAL.has(view.phase) && <AddButton view={view} onAdd={onAdd} />}
@@ -244,15 +244,24 @@ function Waiting({ view, onAdd }: { view: PlayerView; onAdd: () => void }) {
   );
 }
 
-function resultText({ result }: Me): string {
+const lateText = (isFinal: boolean) => (isFinal ? "この問題には参加していません" : "次の問題から参加できます");
+
+function guessText({ ownGuess }: Me, isFinal: boolean): string {
+  if (!ownGuess) return "";
+  if (ownGuess.status === "late") return lateText(isFinal);
+  if (ownGuess.status === "missed") return "この問題は未回答です";
+  return `あなたの予想 ${ownGuess.guess!}人`;
+}
+
+function resultText({ result }: Me, isFinal: boolean): string {
   if (!result) return "";
-  if (result.status === "late") return "次の問題から参加できます";
+  if (result.status === "late") return lateText(isFinal);
   if (result.status === "missed") return "未回答 0点";
   const place = PLACES.find(({ id }) => id === result.place)?.label;
   return `予想 ${result.guess!}人${place ? `・${place}` : ""}`;
 }
 
-function MeRow({ me }: { me: Me }) {
+function MeRow({ me, isFinal }: { me: Me; isFinal: boolean }) {
   return (
     <li data-hit={me.result?.place ?? undefined}>
       <div className="me-main">
@@ -266,10 +275,11 @@ function MeRow({ me }: { me: Me }) {
           {me.score !== null && `${me.score}点`}
         </span>
       </div>
+      {me.ownGuess && <p className="me-guess">{guessText(me, isFinal)}</p>}
       {me.result && (
         <div className="me-result">
           <span>
-            {resultText(me)}
+            {resultText(me, isFinal)}
           </span>
           {me.result.points > 0 && (
             <b>

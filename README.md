@@ -7,6 +7,7 @@
 - [新しいゲームを作る](#新しいゲームを作る)
 - [開発のしかた](#開発のしかた)
 - [会場で動かす](#会場で動かす)
+- [1回のデプロイで全部を使う](#1回のデプロイで全部を使う)
 - [困ったとき](#困ったとき)
 - [ライセンス](#ライセンス)
 
@@ -50,6 +51,7 @@ npm run dev                # http://localhost:5173
 packages/party-kit/   共通部品。起動、部屋の作成・参加・再接続、司会者の認証、QRコード
 template/             新しいゲームのひな形。このままでも小さなゲームとして動く
 games/                各ゲーム
+hub/                  全ゲームを1つのアドレスで動かす入口
 scripts/              リポジトリ全体の道具
 AGENTS.md             AI エージェントに守ってもらう決まり
 ```
@@ -65,11 +67,11 @@ npm run dev -w my-game
 名前に使えるのは、英小文字・数字・ハイフンです。できたら、次の順に進めます。
 
 1. `docs/specification.md` に、遊び方、場面の流れ、見せる情報と隠す情報を書く
-2. `shared/constants.mjs` の `GAME_TITLE` と上限を変える
+2. `shared/constants.mjs` の `GAME_TITLE` と上限、`package.json` の `hub`（一覧に出す題名・説明・人数）を変える
 3. `shared/types.ts` に、画面へ届く内容の型を書く
 4. `server/game.mjs` に決まりを実装し、`test/game.test.mjs` で確かめる
 5. `app/admin`（司会者）、`app/player`（参加者）、`app/projector`（大画面）を作る
-6. 上のゲーム一覧に追加する
+6. 上のゲーム一覧に追加する。ハブの一覧には、`package.json` の `hub` があれば自動で載る
 
 作りと通信の説明は、ゲームに同梱される `docs/implementation.md`（[ひな形](template/docs/implementation.md)）にあります。AI に頼むときは、先に 1 を埋めておくと、同梱の `AGENTS.md` と合わせて読んで進められます。
 
@@ -88,10 +90,10 @@ npm run dev -w my-game
 
 | コマンド | 内容 | 使えるもの |
 | --- | --- | --- |
-| `npm test -w <名前>` | テスト | テストが「あり」のゲーム、`party-kit`、`game-template` |
-| `npm run lint -w <名前>` | 静的検査 | oogiri-live 以外 |
-| `npm run typecheck -w <名前>` | 型検査 | `party-kit`、`game-template`、ひな形から作ったゲーム |
-| `npm run build -w <名前>` | 本番用ビルド。Next.js のゲームは型検査も兼ねる | `party-kit` 以外 |
+| `npm test -w <名前>` | テスト | テストが「あり」のゲーム、`party-kit`、`game-template`、`party-hub` |
+| `npm run lint -w <名前>` | 静的検査 | oogiri-live と `party-hub` 以外 |
+| `npm run typecheck -w <名前>` | 型検査 | `party-kit`、`game-template`、`party-hub`、ひな形から作ったゲーム |
+| `npm run build -w <名前>` | 本番用ビルド。Next.js のゲームは型検査も兼ねる | `party-kit` と `party-hub` 以外 |
 
 `-w <名前>` を外すと、workspaces 全部が対象です。oogiri-live は含まれないので、`games/oogiri-live` の中で `npm test`、`npm run typecheck`、`npm run build` を使います。
 
@@ -103,6 +105,7 @@ asasore の lint には、エラーが3件残っています（`react-hooks/set-
 
 - 発表前の回答など、隠す情報は画面で隠すのではなく、サーバーから送らない
 - `party-kit` には、複数のゲームで実際に使うものだけを入れる。変えたら `template` と、`party-kit` を使うゲームのテストとビルドを通す
+- URL を自分で組み立てるところには `BASE_PATH` を付ける。付けないとハブで動かない（[説明](template/docs/implementation.md)）
 - 依存は根元で `npm install` する。workspaces のゲームに `package-lock.json` を置かない
 - React の版はそろえる。ずれると二重に読み込まれ、画面が動かない
 - 公開リポジトリなので、個人のパス、メールアドレス、実際のIPアドレス、鍵を書かない
@@ -127,6 +130,71 @@ npm start -w nannin-yes    # ポートを変えるときは PORT=4000 npm start 
 - サーバーは1台で動かします。外部に置くときは、WebSocket が使えて動き続けるサービスを選びます
 - 画面のスリープ防止や傾きセンサーには https が必要です。oogiri と、ひな形から作ったゲームは、環境変数 `SSL_KEY_FILE` と `SSL_CERT_FILE` に証明書を渡すと https で動きます（作り方は [oogiri の README](games/oogiri/README.md)）
 
+## 1回のデプロイで全部を使う
+
+ハブ（`hub/`）を使うと、1つのアドレスで全ゲームを遊べます。トップに一覧が出て、選んだゲームが `/nannin-yes` のような場所で動きます。
+
+### 手元で試す
+
+```bash
+npm install
+npm run hub:build          # 全ゲームをハブ用にビルドする。oogiri-live の準備も含む
+npm run hub:start          # http://localhost:3000
+```
+
+Node.js 26 が必要です。ハブ用のビルドは `.next-hub` と `dist-hub` に入り、1作ずつ動かすときのビルドとは混ざりません。
+
+### Render に置く
+
+無料プランで、一度に1作ずつ遊ぶ使い方を想定しています。設定は [render.yaml](render.yaml) にあります。
+
+1. [Render](https://dashboard.render.com/) で「New」→「Blueprint」を選び、このリポジトリをつなぐ
+2. 使うブランチを選び、内容を確かめて作成する
+3. ビルドが終わったら、表示された `https://〜.onrender.com` を開く
+
+ブランチに push すると自動でデプロイされ、遊んでいる途中の部屋は消えます。遊ぶ日は push を避けるか、Render の画面で自動デプロイを止めてください。
+
+### 使い方
+
+1. **始める数分前に**一覧を開く。無料プランは15分アクセスがないと止まり、次に開くと1分ほどかかる
+2. 遊ぶゲームのボタンを押す。準備中の画面が出て、動いたら切り替わる
+3. 部屋を作って大画面を映し、参加者に入ってもらう
+4. 終わったら、一覧の「〈ゲーム名〉を終了する」を押す。すぐに次のゲームを開ける
+
+- 動かせるのは一度に1作です。同じゲームの中なら、部屋はいくつでも作れます（ATTACK 25 だけは全体で1ゲーム）
+- 誰かがつながっている間は、別のゲームを開こうとしても替わりません。全員が画面を閉じてから3分たつと、確認のうえで替えられます
+- **一覧を開ける人は誰でも、動いているゲームを終了できます。** 押すと、つながっている台数を見せて確かめます。参加者には一覧ではなく、大画面のQRコードから入ってもらってください
+- 終了したゲームは、参加者の画面が開いたままでも、勝手には動き出しません
+
+### 部屋が消えるとき
+
+- ゲームを終了したとき、別のゲームに替えたとき、30分間誰も使わなかったとき
+- 15分アクセスがなく、Render が止まったとき。誰かが画面を開いていて通信が続いていれば止まりません
+- 新しくデプロイしたとき、Render がサーバーを入れ替えたとき
+
+nannin-yes だけはファイルにも保存するので、終了や切り替えの後に開き直すと、同じ部屋を続けられます。ただし無料プランではファイルも残らないので、Render が止まるかデプロイすると消えます。
+
+### 設定
+
+| 環境変数 | 初めの値 | 意味 |
+| --- | --- | --- |
+| `PORT` | 3000 | ハブのポート。Render では自動で入る |
+| `HUB_MAX_GAMES` | 1 | 同時に動かすゲームの数 |
+| `HUB_GRACE_MINUTES` | 3 | 誰もいなくなってから、別のゲームに替えられるまでの分数 |
+| `HUB_IDLE_MINUTES` | 30 | 使われないゲームを自動で止めるまでの分数。0 で止めない |
+
+### メモリの目安
+
+メモリを512MBに制限し、参加者30人をつないで測った値です（2026-12-28、Linux、ハブとゲームの合計）。
+
+| 状態 | 使用量 |
+| --- | --- |
+| oogiri-live | 約180MB |
+| Next.js の5作 | 約220〜230MB |
+| attack25 に素材を上限（120MB）近くまで入れたとき | 約420MB |
+
+2作同時は、Next.js なら約370MBの見込みですが、attack25 の素材を使うと足りなくなるおそれがあります。512MBでは1作のままにしてください。
+
 ## 困ったとき
 
 | 症状 | 確かめること |
@@ -135,6 +203,8 @@ npm start -w nannin-yes    # ポートを変えるときは PORT=4000 npm start 
 | QRコードを読んでも開けない | `localhost` で開いていないか。IPアドレスで開き直す |
 | スマホで画面は出るが動かない | `npm run dev` ではなく、`npm run build` と `npm start` で動かす |
 | `EADDRINUSE` と出る | ポートが使用中。`PORT=3001` のように変える |
+| 「いま動いていません」と出る（ハブ） | 終了したか、使われずに止まっている。一覧から開き直し、部屋を作り直す |
+| ハブで「起動できませんでした」と出る | `npm run hub:build` をしたか。Render ではログを見る |
 | 司会者の画面に入れない | nannin-yes、ishin-panel、ひな形から作ったゲームは、部屋を作った端末とブラウザでしか司会できない |
 
 ## ライセンス

@@ -29,19 +29,23 @@ function sameToken(actual, given) {
 
 /**
  * @param {import("socket.io").Server} io
- * @param {{ now?: () => number }} [options]
+ * @param {{ now?: () => number, rooms?: ReturnType<typeof createRoom>[], onChange?: (getRooms: () => Iterable<object>) => void }} [options]
+ *   rooms は復元した部屋。onChange は部屋が変わるたびに呼ぶ（保存用）。
  * @returns {{ sweep: () => void, stop: () => void }}
  */
-export function attachGame(io, { now = Date.now } = {}) {
+export function attachGame(io, { now = Date.now, rooms: restored = [], onChange = () => {} } = {}) {
   /** @type {Map<string, ReturnType<typeof createRoom>>} */
-  const rooms = new Map();
+  const rooms = new Map(restored.map((room) => [room.code, room]));
   /** 部屋コード → その部屋を見ているソケット。 */
   const members = new Map();
 
   const membersOf = (code) => members.get(code) ?? new Set();
 
+  const changed = () => onChange(() => rooms.values());
+
   function deleteRoom(code) {
     rooms.delete(code);
+    changed();
     for (const socket of membersOf(code)) {
       socket.data.seat = null;
       socket.emit("room_gone");
@@ -117,6 +121,7 @@ export function attachGame(io, { now = Date.now } = {}) {
 
   function commit(room) {
     room.lastActivity = now();
+    changed();
     broadcast(room);
   }
 
@@ -130,6 +135,7 @@ export function attachGame(io, { now = Date.now } = {}) {
       } while (rooms.has(code));
       const room = createRoom({ code, hostToken: newToken(), totalRounds, now: now() });
       rooms.set(code, room);
+      changed();
       return { room: code, token: room.hostToken };
     },
 
@@ -196,6 +202,8 @@ export function attachGame(io, { now = Date.now } = {}) {
     socket.on("disconnect", () => leave(socket));
   });
 
+  // 止まっている間に期限が切れた部屋は、復元せずにファイルからも消す。
+  sweep();
   const timer = setInterval(sweep, SWEEP_MS);
   timer.unref();
   return { sweep, stop: () => clearInterval(timer) };

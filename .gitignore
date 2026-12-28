@@ -20,6 +20,9 @@
 # production
 /build
 
+# 部屋の保存先（回答とトークンを含む）
+/data/
+
 # misc
 .DS_Store
 *.pem

@@ -22,6 +22,11 @@ const MAX_ROOMS = 100;
 const MAX_ROOM_ID_LENGTH = 50;
 const MAX_NAME_LENGTH = 20;
 const MAX_ANSWER_LENGTH = 100;
+// 手書き回答の PNG の上限。800x600 の線画なら通常は数十KBに収まる
+const MAX_DRAWING_BYTES = 200 * 1024;
+const DRAWING_DATA_URL_PREFIX = "data:image/png;base64,";
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const DRAWING_PATH = "/answer-drawing";
 const MAX_TOPIC_LENGTH = 200;
 const MAX_TOKEN_LENGTH = 100;
 // 100人が同時に送信しても毎回全員へ配信しないよう、配信をまとめる間隔
@@ -59,6 +64,34 @@ function clean(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
+// 手書き回答の data URL を確かめて PNG のバイト列にする。不正なら null
+function parseDrawing(value) {
+  if (typeof value !== "string" || !value.startsWith(DRAWING_DATA_URL_PREFIX)) return null;
+  const base64 = value.slice(DRAWING_DATA_URL_PREFIX.length);
+  if (base64.length > Math.ceil(MAX_DRAWING_BYTES / 3) * 4) return null;
+  const bytes = Buffer.from(base64, "base64");
+  if (bytes.length > MAX_DRAWING_BYTES || !bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return null;
+  return bytes;
+}
+
+function clearAnswer(player) {
+  player.answer = "";
+  player.drawing = null;
+  player.status = "thinking";
+}
+
+function hasAnswer(player) {
+  return player.answer !== "" || player.drawing !== null;
+}
+
+// 手書き回答は状態に入れると全員への配信が重くなるので、URL だけ載せて画像は HTTP で配る。
+// v は提出ごとに変わるので、ブラウザのキャッシュが古い絵を出すことはない
+function drawingUrl(room, player) {
+  if (!player.drawing) return null;
+  const params = new URLSearchParams({ room: room.id, player: player.id, v: player.drawing.version });
+  return `${DRAWING_PATH}?${params}`;
+}
+
 function renumber(room) {
   room.players.forEach((p, index) => {
     p.player_number = index + 1;
@@ -83,17 +116,14 @@ function resetAnswers(room) {
   room.phase = "answering";
   room.best = [];
   room.best_visible = false;
-  room.players.forEach((p) => {
-    p.answer = "";
-    p.status = "thinking";
-  });
+  room.players.forEach(clearAnswer);
   clearVotes(room);
   // ラウンドの切れ目なので、キックなどで空いた番号をここで詰める
   renumber(room);
 }
 
 function isCandidate(player) {
-  return player.status === "opened" && player.answer !== "";
+  return player.status === "opened" && hasAnswer(player);
 }
 
 function tallyVotes(room) {
@@ -146,6 +176,7 @@ function publicState(room, forAdmin = false) {
       connected: p.connected,
       // OPEN前の回答は本人以外に送らない
       answer: p.status === "opened" ? p.answer : "",
+      drawing: p.status === "opened" ? drawingUrl(room, p) : null,
       votes: showVotes ? tally[p.id] || 0 : null,
     })),
   };
@@ -158,9 +189,32 @@ function selfState(member, role) {
     role,
     name: member.name,
     answer: role === "player" ? member.answer : "",
+    // 伏せている自分の絵は本人にしか見せないので、URL ではなく画像そのものを送る
+    drawing: role === "player" && member.drawing ? member.drawing.data_url : null,
     vote: member.vote,
   };
 }
+
+// 公開済みの手書き回答だけを返す。伏せている絵は本人以外に見せない
+function serveDrawing(req, res) {
+  const params = new URL(req.url, "http://localhost").searchParams;
+  const room = rooms.get(params.get("room"));
+  const player = room?.players.find((p) => p.id === params.get("player"));
+  const drawing = player?.drawing;
+  if (!drawing || player.status !== "opened" || String(drawing.version) !== params.get("v")) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": "image/png",
+    "Content-Length": drawing.bytes.length,
+    "Cache-Control": "private, max-age=86400, immutable",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(drawing.bytes);
+}
+
+let drawingVersion = 0;
 
 function lanAddresses() {
   return Object.values(networkInterfaces())
@@ -172,7 +226,10 @@ function lanAddresses() {
 app.prepare().then(() => {
   const httpServer = useHttps
     ? createHttpsServer({ key: readFileSync(sslKeyFile), cert: readFileSync(sslCertFile) }, handler)
-    : createHttpServer(handler);
+    : createHttpServer((req, res) => {
+        if (req.url?.startsWith(`${DRAWING_PATH}?`)) serveDrawing(req, res);
+        else handler(req, res);
+      });
   const io = new Server(httpServer);
   const pendingBroadcasts = new Map();
 
@@ -358,6 +415,7 @@ app.prepare().then(() => {
           Object.assign(member, {
             player_number: nextPlayerNumber(room),
             answer: "",
+            drawing: null, // { bytes, data_url, version }
             status: "thinking", // 'thinking' | 'answered' | 'opened'
           });
           room.players.push(member);
@@ -372,13 +430,22 @@ app.prepare().then(() => {
 
     // ---- プレイヤー・観客の操作 ----
 
-    on("submit_answer", ({ answer }) => {
+    // テキストなら answer、手書きなら drawing（PNG の data URL）を送る
+    on("submit_answer", ({ answer, drawing }) => {
       if (socket.data.role !== "player") return;
       const { room, self } = findSelf(socket);
-      const text = clean(answer, MAX_ANSWER_LENGTH);
-      if (!self || room.phase !== "answering" || !text) return;
-      if (self.status === "opened") return;
-      self.answer = text;
+      if (!self || room.phase !== "answering" || self.status === "opened") return;
+      if (drawing !== undefined) {
+        const bytes = parseDrawing(drawing);
+        if (!bytes) return;
+        self.answer = "";
+        self.drawing = { bytes, data_url: drawing, version: ++drawingVersion };
+      } else {
+        const text = clean(answer, MAX_ANSWER_LENGTH);
+        if (!text) return;
+        self.answer = text;
+        self.drawing = null;
+      }
       self.status = "answered";
       broadcast(room.id);
     });
@@ -435,8 +502,7 @@ app.prepare().then(() => {
     adminAction("reset_player", (room, { player_id }) => {
       const player = room.players.find((p) => p.id === player_id);
       if (!player) return;
-      player.answer = "";
-      player.status = "thinking";
+      clearAnswer(player);
       dropVotesFor(room, new Set([player.id]));
     });
 

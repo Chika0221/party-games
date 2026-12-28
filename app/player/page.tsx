@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState, useRef, useSyncExternalStore, Suspense } from "react";
+import { useEffect, useEffectEvent, useState, useRef, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, ChevronRight, Send, Smartphone } from "lucide-react";
+import clsx from "clsx";
+import { CheckCircle2, ChevronRight, PenLine, Send, Smartphone, Type } from "lucide-react";
 import { ERROR_MESSAGES, useRoomSocket } from "@/lib/game";
 import { FullScreenMessage, QuestionCard, ResultList, VoteList } from "@/components/VotePanels";
+import { DrawingPad, exportDrawing, type Stroke } from "@/components/DrawingPad";
+import { AnswerContent } from "@/components/AnswerContent";
 
 // iOS 13+ の Safari だけが持つ、傾きセンサーの許可を求めるAPI
 type OrientationEventWithPermission = typeof DeviceOrientationEvent & {
@@ -26,7 +29,8 @@ function orientationNeedsPermission() {
 
 // 下書きはタブごとに保存し、リロードしても書きかけの回答が消えないようにする
 const draftKey = (room: string) => `oogiri:draft:${room}`;
-type Draft = { topic: string; text: string };
+type InputMode = "text" | "draw";
+type Draft = { topic: string; text: string; strokes?: Stroke[]; mode?: InputMode };
 
 function loadDraft(room: string): Draft | null {
   if (typeof window === "undefined") return null;
@@ -46,6 +50,9 @@ function PlayerContent() {
   const { socket, state: gameState, error } = useRoomSocket(room, "player", name);
   const [initialDraft] = useState(() => loadDraft(room));
   const [answer, setAnswer] = useState(initialDraft?.text ?? "");
+  const [strokes, setStrokes] = useState<Stroke[]>(initialDraft?.strokes ?? []);
+  // テキストと手書きは両方とも書きかけを残しておき、提出するのは選んでいる方だけ
+  const [mode, setMode] = useState<InputMode>(initialDraft?.mode ?? "text");
 
   // 傾きセンサーと Wake Lock は https（secure context）でしか使えない
   const isSecure = useSyncExternalStore(noopSubscribe, () => window.isSecureContext, () => true);
@@ -125,32 +132,44 @@ function PlayerContent() {
       prevTopic === undefined && gameState !== null && initialDraft !== null && initialDraft.topic !== gameState.current_topic;
     setPrevStatus(me?.status);
     setPrevTopic(gameState?.current_topic);
-    if (resetToThinking || topicChanged || staleDraft) setAnswer("");
+    if (resetToThinking || topicChanged || staleDraft) {
+      setAnswer("");
+      setStrokes([]);
+    }
   }
 
   // 下書きを保存する（状態が届くまではお題がわからないので保存しない）
   const currentTopic = gameState?.current_topic;
   useEffect(() => {
     if (currentTopic === undefined) return;
-    if (answer) {
-      sessionStorage.setItem(draftKey(room), JSON.stringify({ topic: currentTopic, text: answer } satisfies Draft));
+    if (answer || strokes.length > 0 || mode !== "text") {
+      sessionStorage.setItem(
+        draftKey(room),
+        JSON.stringify({ topic: currentTopic, text: answer, strokes, mode } satisfies Draft),
+      );
     } else {
       sessionStorage.removeItem(draftKey(room));
     }
-  }, [room, currentTopic, answer]);
+  }, [room, currentTopic, answer, strokes, mode]);
 
-  // Auto-submit answer when the device is face down
-  useEffect(() => {
-    if (isFaceDown && phase === 'answering' && me?.status === 'thinking' && answer.trim() && socket) {
-      socket.emit("submit_answer", { answer });
-    }
-  }, [isFaceDown, phase, me?.status, answer, socket]);
+  const canSubmit = mode === "text" ? answer.trim() !== "" : strokes.length > 0;
 
-  const handleSubmit = () => {
-    if (socket && answer.trim()) {
+  const submit = () => {
+    if (!socket || !canSubmit) return;
+    if (mode === "text") {
       socket.emit("submit_answer", { answer });
+    } else {
+      const drawing = exportDrawing(strokes);
+      if (drawing) socket.emit("submit_answer", { drawing });
     }
   };
+
+  // Auto-submit answer when the device is face down
+  // 伏せたとき・状態が変わったときだけ動かし、入力のたびには送り直さない
+  const submitOnFaceDown = useEffectEvent(submit);
+  useEffect(() => {
+    if (isFaceDown && phase === 'answering' && me?.status === 'thinking') submitOnFaceDown();
+  }, [isFaceDown, phase, me?.status, socket]);
 
   const handleOpen = () => {
     socket?.emit("open_answer");
@@ -180,6 +199,7 @@ function PlayerContent() {
   }
 
   const myAnswer = gameState.you?.answer ?? "";
+  const myDrawing = gameState.you?.drawing ?? null;
   const hasVoted = Boolean(gameState.you?.vote);
   const statusLabel =
     phase === 'voting' ? (hasVoted ? 'VOTED' : 'VOTING') :
@@ -254,20 +274,50 @@ function PlayerContent() {
         <QuestionCard topic={gameState.current_topic} />
 
         {phase === 'answering' && me.status === 'thinking' && (
-          <section className="flex flex-col gap-2 mt-4 flex-1">
-            <textarea
-              value={answer}
-              onChange={e => setAnswer(e.target.value)}
-              maxLength={100}
-              className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 font-anton text-3xl outline-none resize-none rounded-md focus:brutal-shadow-sm transition-shadow"
-            />
+          <section className="flex flex-col gap-3 mt-4 flex-1">
+            <div role="radiogroup" aria-label="回答の書き方" className="flex brutal-border rounded-md overflow-hidden">
+              {([
+                { value: "text", label: "テキスト", Icon: Type },
+                { value: "draw", label: "手書き", Icon: PenLine },
+              ] as const).map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === value}
+                  onClick={() => setMode(value)}
+                  className={clsx(
+                    "flex-1 h-12 flex items-center justify-center gap-2 font-sans font-bold first:border-r-4 first:border-on-background",
+                    mode === value ? "bg-primary-container text-on-primary-container" : "bg-surface text-on-surface-variant",
+                  )}
+                >
+                  <Icon className="w-5 h-5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {mode === "text" ? (
+              <textarea
+                value={answer}
+                onChange={e => setAnswer(e.target.value)}
+                maxLength={100}
+                className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 font-anton text-3xl outline-none resize-none rounded-md focus:brutal-shadow-sm transition-shadow"
+              />
+            ) : (
+              <DrawingPad strokes={strokes} onChange={setStrokes} />
+            )}
           </section>
         )}
 
         {phase === 'answering' && me.status !== 'thinking' && (
           <section className="flex flex-col gap-2 mt-4 flex-1">
             <div className="w-full flex-1 min-h-[200px] bg-white brutal-border brutal-shadow p-6 flex items-center justify-center rounded-md">
-               <span className="font-anton text-4xl text-center break-all">{myAnswer}</span>
+              <AnswerContent
+                answer={myAnswer}
+                drawing={myDrawing}
+                className="font-anton text-4xl text-center break-all"
+                imageClassName="w-full aspect-[4/3]"
+              />
             </div>
           </section>
         )}
@@ -279,8 +329,8 @@ function PlayerContent() {
         <div className="fixed bottom-0 left-0 right-0 p-5 bg-background border-t-4 border-on-background z-10 flex flex-col gap-2 pb-8">
           {phase === 'answering' && me.status === 'thinking' ? (
             <button
-              onClick={handleSubmit}
-              disabled={!answer.trim()}
+              onClick={submit}
+              disabled={!canSubmit}
               className="w-full h-20 bg-primary-container brutal-border brutal-shadow brutal-interactive flex items-center justify-center gap-4 rounded-md disabled:opacity-50 disabled:pointer-events-none"
             >
               <span className="font-sans font-bold text-2xl text-on-primary-container">SUBMIT</span>

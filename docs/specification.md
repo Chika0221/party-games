@@ -61,12 +61,12 @@ answering ───────────────▶ voting ────�
 
 ### 3.1 answering（回答中）
 1. 管理者がお題を設定する（`set_topic`）。全員の回答・票・ベスト回答が消え、全員が「考え中」に戻る
-2. プレイヤーが回答を入力し、**SUBMIT を押す**か**スマホを伏せる**と「伏せ状態（answered）」になる
+2. プレイヤーが回答をテキストか手書きで入力し、**SUBMIT を押す**か**スマホを伏せる**と「伏せ状態（answered）」になる
 3. 各プレイヤーが OPEN を押すか、管理者が ALL OPEN を押すと「公開（opened）」になり、全員の画面に回答が出る
 
 ### 3.2 voting（投票受付中）
 - 管理者の「投票開始」で、伏せたままの回答も一斉に公開してから投票を始める。それまでの票は消す
-- 投票できるのは「公開済みで、回答が空でない」プレイヤー（以下「候補」）だけ
+- 投票できるのは「公開済みで、テキストか手書きの回答がある」プレイヤー（以下「候補」）だけ
 - プレイヤーも観客も1人1票。自分の回答には入れられない
 - 締め切りまで何度でも入れ直せる（最後に選んだものが有効）
 - 投票中は得票数を誰にも見せず、「投票済み人数 / 接続中の投票者数」だけを見せる
@@ -85,7 +85,10 @@ answering ───────────────▶ voting ────�
 | `answered` | 回答済・伏せ状態 / HIDDEN | 回答は送ったが、本人以外には見えない |
 | `opened` | OPEN / OPENED | 全員に公開済み |
 
-- `submit_answer`：回答中フェーズで、公開前（thinking か answered）なら受け付ける。answered のまま送ると回答を上書きする。前後の空白を除いて空の回答は受け付けない（最大100文字）
+- `submit_answer`：回答中フェーズで、公開前（thinking か answered）なら受け付ける。answered のまま送ると回答を上書きする
+  - テキスト：前後の空白を除いて空の回答は受け付けない（最大100文字）
+  - 手書き：PNG の data URL（最大200KB）。PNG でないものは受け付けない
+  - テキストと手書きはどちらか一方だけを持つ。片方を送ると、もう片方は消える
 - `open_answer`：回答中フェーズで、answered のときだけ受け付ける
 - 公開したあとは回答を変えられない（管理者のリセットで考え中に戻すことはできる）
 
@@ -110,15 +113,18 @@ answering ───────────────▶ voting ────�
   | 結果発表 | RESULT |
 
 - お題カードを出す（未設定なら「お題を待っています...」）
-- 回答中・考え中：入力欄（最大100文字）と SUBMIT ボタン
-- 回答中・伏せ状態：自分の回答と OPEN ボタン
+- 回答中・考え中：「テキスト / 手書き」の切り替え、入力欄、SUBMIT ボタン
+  - テキスト：入力欄（最大100文字）
+  - 手書き：4:3 のキャンバスに黒ペン1種類で描く。「戻す」で最後の1本を消し、「全消し」で全部消す。描いている間は画面がスクロールしない
+  - 両方の書きかけを残しておき、SUBMIT や伏せたときに送るのは選んでいる方だけ。描いた線がなければ手書きでは SUBMIT できない
+- 回答中・伏せ状態：自分の回答（手書きなら絵）と OPEN ボタン
 - 投票中：候補の一覧（番号と回答）。自分の回答は「YOU」と表示して押せない。選んだ回答にはチェックが付く
 - 結果発表：ベスト回答（得票数・回答・番号・名前）。自分がベストなら枠を強調する。下のボタンに自分の得票数を出す
 
 #### 伏せ検知と画面スリープ防止
 - 傾きセンサー（`deviceorientation` の `beta`）が 135° より大きいか -135° より小さいとき「伏せている」とみなす
 - 伏せている間は画面全体を黒で覆う
-- 回答中・考え中で入力欄に文字があるときに伏せると、自動で SUBMIT する
+- 回答中・考え中で、選んでいる入力欄に文字（手書きなら線）があるときに伏せると、自動で SUBMIT する
 - Wake Lock で画面のスリープを防ぐ。タブが前面に戻ったら取り直し、画面を離れるときに解放する
 - iOS 13 以降はセンサーの許可が必要なため、最初に許可を求めるオーバーレイを出す
   - 「許可する」：OS の許可ダイアログを出す。許可されればセンサーと Wake Lock を使う
@@ -126,7 +132,7 @@ answering ───────────────▶ voting ────�
 - センサーが使えないとき（拒否した・https でない）は、回答中・考え中のあいだ「伏せても自動では提出されません。SUBMIT を押してください」と表示する
 
 #### 書きかけの回答の保存
-- 入力中の回答は、お題と一緒にタブごと（sessionStorage）に保存する。リロードしても残る
+- 入力中の回答（テキスト・手書きの線・選んでいる書き方）は、お題と一緒にタブごと（sessionStorage）に保存する。リロードしても残る
 - リロード後に届いたお題が保存時と違えば、下書きを捨てる
 - お題が変わったとき、または管理者のリセットで考え中に戻ったときは、入力欄を空にする（前の回答が伏せた瞬間に再送信されないようにするため）
 
@@ -295,7 +301,7 @@ answering ───────────────▶ voting ────�
 | イベント | 送る人 | ペイロード |
 | --- | --- | --- |
 | `join_room` | 全員 | `{ room_id, role, name?, token?, admin_token? }`。`role` は `player` / `audience` / `projector` / `admin` |
-| `submit_answer` | プレイヤー | `{ answer }` |
+| `submit_answer` | プレイヤー | テキストは `{ answer }`、手書きは `{ drawing }`（PNG の data URL） |
 | `open_answer` | プレイヤー | なし |
 | `cast_vote` | プレイヤー・観客 | `{ target_id }`（プレイヤーの公開用ID） |
 | 管理操作 | 管理者 | 8章の表を参照。`set_topic { topic }`、`reset_player { player_id }`、`set_best_visible { visible }`、`kick_player { player_id }`、`kick_audience { audience_id }`、`rename_player { player_id, new_name }`、ほかはペイロードなし |
@@ -307,7 +313,7 @@ answering ───────────────▶ voting ────�
 | イベント | 受け取る人 | 内容 |
 | --- | --- | --- |
 | `room_state` | 全員 | ルームの共通状態（12.3）。管理者には名前と観客一覧が入った版を送る |
-| `self_state` | プレイヤー・観客 | 本人用の情報 `{ id, role, name, answer, vote }`（観客の `answer` は常に空） |
+| `self_state` | プレイヤー・観客 | 本人用の情報 `{ id, role, name, answer, drawing, vote }`（観客の `answer` は常に空、`drawing` は常に `null`）。`drawing` は自分の手書き回答の data URL |
 | `admin_token` | 管理者 | `{ token }`。発行した管理トークン、または採用したトークンと違うときに送る |
 | `join_error` | 参加に失敗した人 | `{ reason, max? }`（7.6章） |
 | `replaced` | 古いタブ | 別のタブで開き直された |
@@ -332,12 +338,21 @@ answering ───────────────▶ voting ────�
     status: "thinking" | "answered" | "opened";
     connected: boolean;
     answer: string;           // 公開済みのときだけ。ほかは空文字
+    drawing: string | null;   // 公開済みの手書き回答の画像URL（12.4）。ほかは null
     votes: number | null;     // 結果発表のときだけ得票数。ほかは null
   }[];
 }
 ```
 
 クライアントは `room_state` と `self_state` を合わせ、`you` に本人用の情報を入れた形で画面に渡す。
+
+### 12.4 手書き回答の画像（HTTP）
+
+- `room_state` は状態が変わるたびに全員へ送るので、手書きの画像は入れず URL だけを載せる
+- `GET /answer-drawing?room=<ルームID>&player=<プレイヤーID>&v=<版>` で PNG を返す
+- 公開済み（opened）で、`v` が今の回答の版と一致するときだけ返す。それ以外は 404
+- `v` は提出のたびに変わるので、ブラウザには長くキャッシュさせる
+- 伏せている自分の絵は、本人にだけ `self_state.drawing` で data URL のまま送る
 
 ---
 
@@ -367,13 +382,14 @@ answering ───────────────▶ voting ────�
 | `connected` | 接続中か |
 | `name` | 名前 |
 | `player_number` | 番号 |
-| `answer` | 回答 |
+| `answer` | テキストの回答（手書きなら空文字） |
+| `drawing` | 手書きの回答 `{ bytes, data_url, version }`（テキストなら `null`）。`version` はサーバー全体で提出ごとに増える番号 |
 | `status` | `thinking` / `answered` / `opened` |
 | `vote` | 投票先のプレイヤーID（未投票は `null`） |
 | `last_sent_self` | 最後に送った本人用の情報（変わったときだけ送るため） |
 
 ### Audience
-Player から `player_number`・`answer`・`status` を除いたもの。
+Player から `player_number`・`answer`・`drawing`・`status` を除いたもの。
 
 ---
 
@@ -383,5 +399,5 @@ Player から `player_number`・`answer`・`status` を除いたもの。
 | --- | --- | --- |
 | `oogiri:player:<ルームID>` | sessionStorage | プレイヤーの再接続用トークン |
 | `oogiri:audience:<ルームID>` | sessionStorage | 観客の再接続用トークン |
-| `oogiri:draft:<ルームID>` | sessionStorage | 書きかけの回答 `{ topic, text }` |
+| `oogiri:draft:<ルームID>` | sessionStorage | 書きかけの回答 `{ topic, text, strokes, mode }`。`strokes` は手書きの線（800x600 の座標の配列）、`mode` は `text` / `draw` |
 | `oogiri:admin:<ルームID>` | localStorage | 管理トークン |

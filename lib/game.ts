@@ -14,8 +14,15 @@ export type PublicPlayer = {
   status: PlayerStatus;
   connected: boolean;
   answer: string;
+  /** 手書き回答の画像URL。テキスト回答・未公開なら null */
+  drawing: string | null;
   votes: number | null;
 };
+
+/** 公開済みで、テキストか手書きの回答があるか（投票の候補になれるか） */
+export function isCandidate(player: PublicPlayer) {
+  return player.status === "opened" && (player.answer !== "" || player.drawing !== null);
+}
 
 export type PublicAudience = {
   id: string;
@@ -28,6 +35,8 @@ export type SelfState = {
   role: "player" | "audience";
   name: string;
   answer: string;
+  /** 自分の手書き回答（PNG の data URL）。テキスト回答なら null */
+  drawing: string | null;
   vote: string | null;
 };
 

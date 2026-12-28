@@ -4,7 +4,8 @@ import { Suspense, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { Trophy } from "lucide-react";
-import { useRoomSocket, type PublicPlayer, type RoomState } from "@/lib/game";
+import { isCandidate, useRoomSocket, type PublicPlayer, type RoomState } from "@/lib/game";
+import { AnswerContent } from "@/components/AnswerContent";
 
 const MIN_SLOTS = 10;
 
@@ -51,14 +52,14 @@ function bestAnswerSize(length: number, count: number) {
 }
 
 function PlayerCard({ player, phase, isBest }: { player: PublicPlayer; phase: RoomState["phase"]; isBest: boolean }) {
-  const isCandidate = player.status === "opened" && player.answer;
+  const candidate = isCandidate(player);
   return (
     <div
       className={clsx(
         "brutal-border flex flex-col items-center justify-between relative rounded-xl transition-all duration-300 h-full w-full min-h-0 overflow-hidden",
         isBest ? "bg-primary-container" : "bg-white",
         !player.connected && "opacity-40",
-        phase !== "answering" && !isCandidate && "opacity-40",
+        phase !== "answering" && !candidate && "opacity-40",
       )}
       style={{ padding: "clamp(3px, 5cqmin, 16px)", boxShadow: "var(--card-shadow)" }}
     >
@@ -76,12 +77,13 @@ function PlayerCard({ player, phase, isBest }: { player: PublicPlayer; phase: Ro
           </div>
         )}
         {player.status === "opened" && (
-          <span
+          <AnswerContent
+            answer={player.answer}
+            drawing={player.drawing}
             className="font-sans font-bold text-center break-words leading-tight line-clamp-4"
             style={{ fontSize: "clamp(0.55rem, min(12cqw, 17cqh), 1.875rem)" }}
-          >
-            {player.answer}
-          </span>
+            imageClassName="w-full h-full"
+          />
         )}
       </div>
       {phase === "result" && player.votes !== null && player.votes > 0 && (
@@ -218,12 +220,21 @@ function ProjectorContent() {
             )}
             {bestPlayers.map((player) => (
               <div key={player.id} className="flex flex-col items-center gap-3">
-                <div className={clsx(
-                  "font-sans font-bold leading-tight text-on-primary-container break-words",
-                  bestAnswerSize(player.answer.length, bestPlayers.length),
-                )}>
-                  {player.answer}
-                </div>
+                {player.drawing ? (
+                  <AnswerContent
+                    answer={player.answer}
+                    drawing={player.drawing}
+                    // 同票が多いときは1枚あたりの高さを縮めて、オーバーレイに並べて収める
+                    imageClassName={clsx("w-auto aspect-[4/3]", bestPlayers.length > 1 ? "h-[30vh]" : "h-[55vh]")}
+                  />
+                ) : (
+                  <div className={clsx(
+                    "font-sans font-bold leading-tight text-on-primary-container break-words",
+                    bestAnswerSize(player.answer.length, bestPlayers.length),
+                  )}>
+                    {player.answer}
+                  </div>
+                )}
                 <div className="font-sans font-bold text-3xl text-on-primary-container">
                   No.{player.player_number} {player.name}
                   <span className="font-anton ml-4 bg-on-background text-white px-3 py-1 rounded-sm">{player.votes} VOTES</span>

@@ -3,7 +3,11 @@
 import { useEffect, useState, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { io, Socket } from "socket.io-client";
+import type { GameState } from "../types";
 import { CheckCircle2, ChevronRight, Send, User, Smartphone } from "lucide-react";
+
+// iOS 13 以降だけにある、傾きセンサーの許可を求める関数
+type OrientationPermission = { requestPermission?: () => Promise<PermissionState> };
 
 function PlayerContent() {
   const searchParams = useSearchParams();
@@ -12,17 +16,17 @@ function PlayerContent() {
   
   const [socket, setSocket] = useState<Socket | null>(null);
   const [answer, setAnswer] = useState("");
-  const [gameState, setGameState] = useState<any>(null);
+  const [gameState, setGameState] = useState<GameState | null>(null);
 
   // Device Orientation and Wake Lock states
   const [isFaceDown, setIsFaceDown] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [needsPermission, setNeedsPermission] = useState(false);
-  const wakeLockRef = useRef<any>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
   useEffect(() => {
     // Check if device orientation requires explicit permission (iOS 13+)
-    if (typeof window !== 'undefined' && typeof (DeviceOrientationEvent as any)?.requestPermission === 'function') {
+    if (typeof window !== 'undefined' && typeof (DeviceOrientationEvent as unknown as OrientationPermission)?.requestPermission === 'function') {
       setNeedsPermission(true);
     } else {
       // For Android and older iOS, it's generally granted without request
@@ -33,7 +37,7 @@ function PlayerContent() {
   const requestWakeLock = async () => {
     try {
       if ('wakeLock' in navigator) {
-        wakeLockRef.current = await (navigator as any).wakeLock.request('screen');
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
       }
     } catch (err) {
       console.error('Wake Lock error:', err);
@@ -42,8 +46,9 @@ function PlayerContent() {
 
   const requestAccess = async () => {
     try {
-      if (typeof (DeviceOrientationEvent as any)?.requestPermission === 'function') {
-        const permission = await (DeviceOrientationEvent as any).requestPermission();
+      const orientation = DeviceOrientationEvent as unknown as OrientationPermission;
+      if (typeof orientation?.requestPermission === 'function') {
+        const permission = await orientation.requestPermission();
         if (permission === 'granted') {
           setPermissionGranted(true);
         }
@@ -105,7 +110,7 @@ function PlayerContent() {
     };
   }, [room, name]);
 
-  const me = gameState?.players?.find((p: any) => p.id === socket?.id);
+  const me = gameState?.players?.find((p) => p.id === socket?.id);
 
   // Auto-submit answer when the device is face down
   useEffect(() => {

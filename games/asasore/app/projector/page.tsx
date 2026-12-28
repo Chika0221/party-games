@@ -2,19 +2,17 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { io, Socket } from "socket.io-client";
-import clsx from "clsx";
+import { io } from "socket.io-client";
+import type { GameState } from "../types";
 
 function ProjectorContent() {
   const searchParams = useSearchParams();
   const room = searchParams.get("room") || "default";
   
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [gameState, setGameState] = useState<any>(null);
+  const [gameState, setGameState] = useState<GameState | null>(null);
 
   useEffect(() => {
     const newSocket = io();
-    setSocket(newSocket);
 
     newSocket.emit("join_room", { room_id: room, role: "projector" });
 
@@ -79,7 +77,7 @@ function ProjectorContent() {
 
       {/* Grid of Players */}
       <section className="w-full max-w-7xl grid grid-cols-5 gap-6 pb-20 mt-4">
-        {slots.map((player: any, index: number) => {
+        {slots.map((player, index) => {
           if (!player) {
             return (
               <div key={`empty-${index}`} className="bg-surface/50 border-4 border-dashed border-outline-variant flex flex-col items-center justify-center p-4 h-48 rounded-xl opacity-50">

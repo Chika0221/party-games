@@ -3,13 +3,14 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { io, Socket } from "socket.io-client";
+import type { GameState, Player } from "../types";
 
 function AdminContent() {
   const searchParams = useSearchParams();
   const room = searchParams.get("room") || "default";
   
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [gameState, setGameState] = useState<any>(null);
+  const [gameState, setGameState] = useState<GameState | null>(null);
   const [topicInput, setTopicInput] = useState("");
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
@@ -75,7 +76,7 @@ function AdminContent() {
     }
   };
 
-  const startEditingName = (player: any) => {
+  const startEditingName = (player: Player) => {
     setEditingPlayerId(player.id);
     setEditingName(player.name);
   };
@@ -161,7 +162,7 @@ function AdminContent() {
               </tr>
             </thead>
             <tbody>
-              {gameState.players?.map((player: any) => (
+              {gameState.players?.map((player) => (
                 <tr key={player.id} className="border-b border-outline-variant hover:bg-surface/50">
                   <td className="p-3 font-anton">{player.player_number}</td>
                   <td className="p-3">

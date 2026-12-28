@@ -1,11 +1,12 @@
+import { GAME_TITLE } from "@/shared/constants.mjs";
 import { CodeForm } from "./components/Shared";
 import { CreateRoom } from "./CreateRoom";
 
-export default function Home() {
+export function Home() {
   return (
     <main className="mx-auto grid max-w-md gap-5 p-4 pt-12">
       <header>
-        <h1 className="text-4xl">以心伝心パネル</h1>
+        <h1 className="text-4xl">{GAME_TITLE}</h1>
         <p className="mt-2 text-lg font-bold">味方とそろえて、敵とずらす。</p>
       </header>
       <section className="box grid gap-3">

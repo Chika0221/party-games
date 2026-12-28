@@ -6,6 +6,7 @@
   "engines": {
     "node": ">=22"
   },
+  "type": "module",
   "hub": {
     "title": "以心伝心パネル",
     "description": "味方とそろえて、敵とずらす陣取りゲーム",
@@ -20,31 +21,29 @@
   },
   "scripts": {
     "dev": "node server.mjs",
-    "build": "next build",
+    "build": "vite build",
     "start": "NODE_ENV=production node server.mjs",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.mjs\""
   },
   "dependencies": {
-    "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/biz-udpgothic": "^5",
     "@fontsource/zen-kaku-gothic-new": "^5.3.2",
-    "next": "16.5.3",
-    "qrcode": "^1.5.4",
+    "party-kit": "*",
     "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "socket.io": "^4.8.3",
-    "socket.io-client": "^4.8.3"
+    "react-dom": "19.2.4"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
+    "@tailwindcss/vite": "^4",
     "@types/node": "^22",
-    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
     "eslint": "^9",
-    "eslint-config-next": "16.5.3",
+    "eslint-plugin-react-hooks": "^7",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vite": "^8"
   }
 }

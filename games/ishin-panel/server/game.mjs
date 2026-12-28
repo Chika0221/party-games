@@ -1,20 +1,15 @@
 /** ゲームの決まり。通信のことは知らない。 */
+import { GameError } from "party-kit/server";
 import {
   MAX_PLAYERS, NAME_MAX, PANEL_COUNT, ROUNDS_DEFAULT, ROUNDS_MAX, ROUNDS_MIN,
   TEAMS_DEFAULT, TEAMS_MAX, TEAMS_MIN, TOPIC_MAX,
 } from "../shared/constants.mjs";
 import { BOARDS, TOPICS } from "../shared/content.mjs";
 
-const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
+const PHASES = ["lobby", "answering", "closed", "reveal", "finished"];
 
-export class GameError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-}
-const fail = (message, code = "bad_request") => {
-  throw new GameError(code, message);
+const fail = (message, code) => {
+  throw new GameError(message, code);
 };
 
 function requirePhase(room, ...phases) {
@@ -36,15 +31,14 @@ function parseText(value, max, label) {
 
 const emptyOwners = () => Array(PANEL_COUNT).fill(null);
 
-export function createRoom({ code, hostToken, now }) {
-  return {
-    code, hostToken, phase: "lobby", players: [],
-    teamCount: TEAMS_DEFAULT, totalRounds: ROUNDS_DEFAULT, board: 0,
-    owners: emptyOwners(), round: null, lastRoundId: 0, used: new Set(), lastActivity: now,
-  };
-}
-
-export const isExpired = (room, now) => now - room.lastActivity >= ROOM_TTL_MS;
+const createState = () => ({
+  phase: "lobby",
+  /** deviceId は端末の公開ID。id は参加登録ごとの番号で、外した人が入り直すと変わる。 */
+  players: [], lastPlayerId: 0,
+  teamCount: TEAMS_DEFAULT, totalRounds: ROUNDS_DEFAULT, board: 0,
+  /** answers は参加者の id → パネル番号。 */
+  owners: emptyOwners(), round: null, lastRoundId: 0, used: new Set(),
+});
 
 const teamSizes = (room) =>
   Array.from({ length: room.teamCount }, (_, team) => room.players.filter((p) => p.team === team).length);
@@ -54,20 +48,21 @@ function smallestTeam(room) {
   return sizes.indexOf(Math.min(...sizes));
 }
 
-export function addPlayer(room, { id, deviceToken, name }) {
-  if (room.phase === "finished") fail("ゲームは終わりました");
-  if (room.players.some((p) => p.deviceToken === deviceToken)) fail("この端末は参加済みです");
-  if (room.players.length >= MAX_PLAYERS) fail("参加者がいっぱいです");
-  const text = parseText(name, NAME_MAX, "ニックネーム");
-  if (room.players.some((p) => p.name === text)) fail("同じ名前の人がいます。別の名前にしてください");
-  room.players.push({ id, deviceToken, name: text, team: smallestTeam(room) });
-}
-
-export function submitAnswer(room, deviceToken, { roundId, panel }) {
-  const player = room.players.find((p) => p.deviceToken === deviceToken) ?? fail("先に参加登録をしてください");
-  if (room.phase !== "answering" || room.round.id !== roundId) fail("回答は締め切られました", "bad_phase");
-  room.round.answers.set(player.id, parseInteger(panel, 0, PANEL_COUNT - 1));
-}
+const playerActions = {
+  join(room, { name }, deviceId) {
+    if (room.phase === "finished") fail("ゲームは終わりました");
+    if (room.players.some((p) => p.deviceId === deviceId)) fail("この端末は参加済みです");
+    if (room.players.length >= MAX_PLAYERS) fail("参加者がいっぱいです");
+    const text = parseText(name, NAME_MAX, "ニックネーム");
+    if (room.players.some((p) => p.name === text)) fail("同じ名前の人がいます。別の名前にしてください");
+    room.players.push({ id: `p${++room.lastPlayerId}`, deviceId, name: text, team: smallestTeam(room) });
+  },
+  answer(room, { roundId, panel }, deviceId) {
+    const player = room.players.find((p) => p.deviceId === deviceId) ?? fail("先に参加登録をしてください");
+    if (room.phase !== "answering" || room.round.id !== roundId) fail("回答は締め切られました", "bad_phase");
+    room.round.answers.set(player.id, parseInteger(panel, 0, PANEL_COUNT - 1));
+  },
+};
 
 /**
  * 1問の勝敗を決める。picks はチームごとの、選ばれたパネル番号の一覧（未回答は含めない）。
@@ -172,16 +167,11 @@ const hostActions = {
   },
 };
 
-export function applyHostAction(room, action) {
-  if (!action || typeof action !== "object" || !Object.hasOwn(hostActions, action.type)) fail("できない操作です");
-  hostActions[action.type](room, action);
-}
-
 /** 全員に見せてよい情報。選択と票数は、発表するまで入れない。 */
 function publicView(room) {
   const { round } = room;
   return {
-    code: room.code, phase: room.phase, teamCount: room.teamCount, totalRounds: room.totalRounds,
+    phase: room.phase, teamCount: room.teamCount, totalRounds: room.totalRounds,
     words: BOARDS[room.board].words, owners: room.owners, scores: scoreboard(room),
     playerCount: room.players.length,
     round: round && {
@@ -194,19 +184,50 @@ function publicView(room) {
 
 const roster = (room) => room.players.map(({ id, name, team }) => ({ id, name, team }));
 
-export const buildProjectorView = (room) => ({ ...publicView(room), players: roster(room) });
-
-export const buildHostView = (room, connected) => ({
-  ...publicView(room),
-  board: room.board,
-  players: room.players.map((p) => ({ id: p.id, name: p.name, team: p.team, online: connected.has(p.deviceToken) })),
-  topics: TOPICS.map((text) => ({ text, used: room.used.has(text) })),
-});
-
-export function buildPlayerView(room, deviceToken) {
-  const me = room.players.find((p) => p.deviceToken === deviceToken);
-  return {
+const views = {
+  host: (room, connected) => ({
     ...publicView(room),
-    me: me ? { name: me.name, team: me.team, pick: room.round?.answers.get(me.id) ?? null } : null,
-  };
+    board: room.board,
+    players: room.players.map((p) => ({ id: p.id, name: p.name, team: p.team, online: connected.has(p.deviceId) })),
+    topics: TOPICS.map((text) => ({ text, used: room.used.has(text) })),
+  }),
+  projector: (room) => ({ ...publicView(room), players: roster(room) }),
+  player(room, deviceId) {
+    const me = room.players.find((p) => p.deviceId === deviceId);
+    return {
+      ...publicView(room),
+      me: me ? { name: me.name, team: me.team, pick: room.round?.answers.get(me.id) ?? null } : null,
+    };
+  },
+};
+
+/** 保存したファイルの形が違うときは例外を投げ、party-kit に退避を任せる。 */
+function restoreState(saved) {
+  const isText = (value) => typeof value === "string" && value.length > 0;
+  const isBelow = (value, count) => Number.isInteger(value) && value >= 0 && value < count;
+  const isCount = (value) => isBelow(value, Infinity);
+  const isPanel = (value) => isBelow(value, PANEL_COUNT);
+  const isTeam = (value) => isBelow(value, saved.teamCount);
+  const isResult = (result) =>
+    Array.isArray(result?.teams) && result.teams.length === saved.teamCount &&
+    result.teams.every((t) => isTeam(t?.team) && isCount(t.answered) && isCount(t.votes) && isText(t.status) && (t.panel === null || isPanel(t.panel))) &&
+    Array.isArray(result.changed) && result.changed.every(isPanel);
+  const isRound = (round) =>
+    isCount(round?.id) && isCount(round.number) && isText(round.topic) &&
+    round.answers instanceof Map && [...round.answers].every(([id, panel]) => isText(id) && isPanel(panel)) &&
+    (["reveal", "finished"].includes(saved.phase) ? isResult(round.result) : round.result === null);
+  const ok =
+    PHASES.includes(saved?.phase) &&
+    isCount(saved.lastPlayerId) && isCount(saved.lastRoundId) &&
+    isBelow(saved.teamCount - TEAMS_MIN, TEAMS_MAX - TEAMS_MIN + 1) &&
+    isBelow(saved.totalRounds - ROUNDS_MIN, ROUNDS_MAX - ROUNDS_MIN + 1) &&
+    isBelow(saved.board, BOARDS.length) &&
+    Array.isArray(saved.owners) && saved.owners.length === PANEL_COUNT && saved.owners.every((o) => o === null || isTeam(o)) &&
+    Array.isArray(saved.players) && saved.players.every((p) => isText(p?.id) && isText(p.deviceId) && isText(p.name) && isTeam(p.team)) &&
+    saved.used instanceof Set &&
+    (saved.phase === "lobby" ? saved.round === null : isRound(saved.round));
+  if (!ok) throw new Error("保存された状態の形が正しくありません");
+  return saved;
 }
+
+export const game = { createState, hostActions, playerActions, views, restoreState };

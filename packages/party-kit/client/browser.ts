@@ -1,15 +1,8 @@
-"use client";
+/** ハブから動かすときの /ゲーム名。単独なら空。vite.config.ts の base で決まる。 */
+export const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-import { useSyncExternalStore } from "react";
+/** このゲームの中の URL。<a href>、fetch、new Audio、public/ のファイルに使う。 @param path / で始める */
+export const withBase = (path: string) => `${BASE_PATH}${path}`;
 
-/** ハブから動かすときの /ゲーム名。単独なら空。next.config.ts の env で決まる。 */
-export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
-const noSubscribe = () => () => {};
-
-/** 今開いているサイトの origin。サーバー側の描画では空。 */
-export function useOrigin() {
-  return useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
-}
-
-export const playerUrl = (origin: string, code: string) => `${origin}${BASE_PATH}/player?room=${code}`;
+/** 大画面のQRコードに入れる、参加用の URL。 */
+export const playerUrl = (code: string) => `${window.location.origin}${withBase(`/player?room=${code}`)}`;

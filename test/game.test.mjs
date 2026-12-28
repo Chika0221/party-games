@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import { MAX_PLAYERS } from "../shared/constants.mjs";
 import {
   GameError,
+  PHASES,
   ROOM_TTL_MS,
   addPlayer,
   applyHostAction,
@@ -145,9 +146,14 @@ describe("秘密の保護", () => {
       advance(room);
       inspect();
     }
+    room.players.forEach((player, index) => (player.score = index)); // 1〜3位がそろうようにする
     applyHostAction(room, { type: "finish" });
     inspect();
-    assert.equal(new Set(seen).size, 8);
+    while (room.phase !== "finished") {
+      advance(room);
+      inspect();
+    }
+    assert.deepEqual(new Set(seen), PHASES);
   });
 
   test("YES/NO を入れ替えても、締切までの送信内容はまったく同じ", () => {
@@ -231,11 +237,15 @@ describe("進行", () => {
       assert.equal(room.round.isFinal, topicId === "b2");
       answerAll(room, TWO);
       close(room);
-      while (room.phase !== "ranking") advance(room);
+      while (room.phase !== (topicId === "b1" ? "ranking" : "final_second")) {
+        assert.notEqual(room.round.isFinal && room.phase, "ranking");
+        advance(room);
+      }
     }
     assert.deepEqual(room.players.map((p) => p.score), [15, 9]);
     assert.throws(() => start(room, "b3"), hasCode("bad_phase"));
-    applyHostAction(room, { type: "finish" });
+    advance(room);
+    assert.equal(room.phase, "finished");
     applyHostAction(room, { type: "replay" });
     assert.equal(room.phase, "lobby");
     assert.deepEqual(room.players.map((p) => p.score), [0, 0]);
@@ -305,6 +315,69 @@ describe("進行", () => {
     advance(room);
     advance(room);
     assert.equal(buildPlayerView(room, "T-b").me[0].result.status, "late");
+  });
+});
+
+describe("最終結果", () => {
+  /** 得点を決めた部屋を、途中終了で最終結果へ進める。 */
+  function finish(scores) {
+    const room = setup(scores.map(() => ["teen"]));
+    room.players.forEach((player, index) => (player.score = scores[index]));
+    room.phase = "ranking";
+    applyHostAction(room, { type: "finish" });
+    return room;
+  }
+  const scenes = (scores) => {
+    const room = finish(scores);
+    const seen = [];
+    for (;;) {
+      seen.push([room.phase, buildProjectorView(room).ranking.map(({ rank }) => rank)]);
+      if (room.phase === "finished") return seen;
+      advance(room);
+    }
+  };
+
+  test("3位、2位、優勝の順に出し、該当者のいない順位は飛ばす", () => {
+    assert.deepEqual(scenes([9, 7, 5, 3]), [["final_third", [3]], ["final_second", [2, 3]], ["finished", [1, 2, 3, 4]]]);
+    assert.deepEqual(scenes([9, 7, 5, 5]), [["final_third", [3, 3]], ["final_second", [2, 3, 3]], ["finished", [1, 2, 3, 3]]]);
+    assert.deepEqual(scenes([9, 9, 5]), [["final_third", [3]], ["finished", [1, 1, 3]]]);
+    assert.deepEqual(scenes([9, 7, 7]), [["final_second", [2, 2]], ["finished", [1, 2, 2]]]);
+    assert.deepEqual(scenes([9, 9, 9]), [["finished", [1, 1, 1]]]);
+    assert.deepEqual(scenes([9]), [["finished", [1]]]);
+  });
+
+  test("まだ発表していない順位と得点は、誰にも送らない", () => {
+    const room = finish([901, 902, 903, 904]);
+    const shown = { final_third: [902], final_second: [902, 903] };
+    while (room.phase !== "finished") {
+      for (const view of allViews(room)) {
+        const numbers = [...walk(view)].map(([, value]) => value).filter((value) => value > 900);
+        assert.deepEqual(numbers.sort(), view.role === "player" ? [] : shown[room.phase]);
+        if (view.role === "player") assert.equal(view.me[0].rank, null);
+      }
+      advance(room);
+    }
+    assert.deepEqual(buildPlayerView(room, "DEVICE-SECRET-3").me.map((p) => [p.rank, p.score]), [[1, 904]]);
+  });
+
+  test("最終問題の加点から、合計点を誰にも送らない", () => {
+    const answers = [["teen", true, 1], ["teen", false, 2], ["teen", false, 3]];
+    const room = setup(answers, { totalRounds: 1 });
+    start(room);
+    answerAll(room, answers);
+    close(room);
+    advance(room);
+    advance(room);
+    for (const phase of ["reveal_winners", "reveal_generations"]) {
+      assert.equal(room.phase, phase);
+      for (const view of allViews(room)) {
+        assert.ok((view.me ?? view.players).every((player) => player.score == null));
+        assert.equal(view.ranking ?? null, null);
+      }
+      assert.equal(buildPlayerView(room, "DEVICE-SECRET-0").me[0].result.points, 10);
+      advance(room);
+    }
+    assert.equal(room.phase, "final_third");
   });
 });
 

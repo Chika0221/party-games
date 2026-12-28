@@ -336,6 +336,12 @@
   .rank-rest { padding-top: calc(var(--u) * 1); }
 
   .stage > .finished { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 5); align-items: center; }
+  .stage > .final-place { display: grid; grid-template-columns: calc(var(--u) * 28) minmax(0, 1fr); gap: calc(var(--u) * 5); align-items: center; }
+  .final-place h1 { font-family: var(--font-show); font-weight: 900; font-size: calc(var(--u) * 20); line-height: 1; white-space: nowrap; }
+  .final-place li { font-weight: 900; font-size: calc(var(--u) * 6.4); line-height: 1.35; }
+  .final-place ul:not([data-size="l"]) { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1) calc(var(--u) * 3); }
+  .final-place ul[data-size="m"] li { font-size: calc(var(--u) * 3.2); }
+  .final-place ul[data-size="s"] li { font-size: calc(var(--u) * 2.3); }
   .champion { min-width: 0; }
   .champion h1 { font-family: var(--font-show); font-weight: 900; font-size: calc(var(--u) * 9); line-height: 1.5; color: var(--color-ink); }
   .champion li { font-family: "Zen Kaku Gothic New", var(--font-sans); font-weight: 900; font-size: calc(var(--u) * 5.2); line-height: 1.35; }
@@ -351,6 +357,8 @@
     .tags .check, .choice .check, .btn .check, .done h1 .check { animation: pop 0.3s ease-out; }
     @keyframes pop { from { transform: rotate(-20deg) scale(0.3); } 65% { transform: rotate(3deg) scale(1.25); } }
     .crowd svg { transition: width 0.18s ease-out; }
+    .final-body, .champion ul, .champion .champion-score { animation: rise 0.5s ease-out; }
+    @keyframes rise { from { opacity: 0; transform: translateY(12%); } }
     .count-up[data-done="true"] .count-number { animation: land 0.45s ease-out; }
     @keyframes land { 40% { transform: scale(1.09); } }
   }

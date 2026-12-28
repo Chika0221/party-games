@@ -25,6 +25,8 @@ const PHASE_TITLE: Record<Phase, string> = {
   reveal_winners: "ピタリ賞を発表中",
   reveal_generations: "世代別を発表中",
   ranking: "ランキング",
+  final_third: "3位を発表中",
+  final_second: "2位を発表中",
   finished: "最終結果",
 };
 
@@ -33,6 +35,8 @@ const ADVANCE_LABEL: Partial<Record<Phase, string>> = {
   reveal_count: "ピタリ賞を発表",
   reveal_winners: "世代別を発表",
   reveal_generations: "ランキングへ",
+  final_third: "次の順位を発表",
+  final_second: "優勝を発表",
 };
 
 export function HostScreen({ code }: { code: string }) {
@@ -49,7 +53,7 @@ export function HostScreen({ code }: { code: string }) {
     return reply;
   };
 
-  const canPick = view.phase === "lobby" || (view.phase === "ranking" && view.roundsCompleted < view.totalRounds);
+  const canPick = view.phase === "lobby" || view.phase === "ranking";
   return (
     <main className="host">
       <OfflineBar online={online} />
@@ -109,7 +113,7 @@ function HostHeader({ code }: { code: string }) {
 
 function NowPanel({ view, act, busy }: { view: HostView; act: Act; busy: boolean }) {
   const { phase, round } = view;
-  const isLast = view.roundsCompleted >= view.totalRounds;
+  const advanceLabel = phase === "reveal_generations" && round?.isFinal ? "最終結果の発表へ" : ADVANCE_LABEL[phase];
   return (
     <>
       <div className="now-head">
@@ -158,26 +162,18 @@ function NowPanel({ view, act, busy }: { view: HostView; act: Act; busy: boolean
 
       <RevealSummary view={view} />
 
-      {ADVANCE_LABEL[phase] && (
+      {advanceLabel && (
         <button className="btn btn-main btn-big" disabled={busy} onClick={() => act({ type: "advance", from: phase })}>
-          {ADVANCE_LABEL[phase]}
+          {advanceLabel}
         </button>
       )}
 
       {phase === "ranking" && (
-        <>
-          {isLast ? (
-            <button className="btn btn-main btn-big" disabled={busy} onClick={() => act({ type: "finish" })}>
-              最終結果を発表
-            </button>
-          ) : (
-            <ConfirmButton
-              label="ここで終えて最終結果へ"
-              confirmLabel="残りの問題をやめて発表する"
-              onConfirm={() => act({ type: "finish" })}
-            />
-          )}
-        </>
+        <ConfirmButton
+          label="ここで終えて最終結果へ"
+          confirmLabel="残りの問題をやめて発表する"
+          onConfirm={() => act({ type: "finish" })}
+        />
       )}
 
       {phase === "finished" && (

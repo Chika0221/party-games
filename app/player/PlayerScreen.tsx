@@ -209,8 +209,13 @@ const WAITING: Record<Exclude<PlayerView["phase"], "answering">, string> = {
   reveal_winners: "結果",
   reveal_generations: "結果",
   ranking: "現在の順位",
+  final_third: "大画面で発表中",
+  final_second: "大画面で発表中",
   finished: "最終結果",
 };
+
+/** もう次の問題がないので、参加者の追加を勧めない。 */
+const FINAL = new Set<PlayerView["phase"]>(["final_third", "final_second", "finished"]);
 
 function Waiting({ view, onAdd }: { view: PlayerView; onAdd: () => void }) {
   if (view.phase === "answering") return null;
@@ -234,7 +239,7 @@ function Waiting({ view, onAdd }: { view: PlayerView; onAdd: () => void }) {
           <MeRow key={me.id} me={me} />
         ))}
       </ul>
-      {view.phase !== "finished" && <AddButton view={view} onAdd={onAdd} />}
+      {!FINAL.has(view.phase) && <AddButton view={view} onAdd={onAdd} />}
     </section>
   );
 }
@@ -258,7 +263,7 @@ function MeRow({ me }: { me: Me }) {
               {me.rank}位
             </b>
           )}
-          {me.score}点
+          {me.score !== null && `${me.score}点`}
         </span>
       </div>
       {me.result && (

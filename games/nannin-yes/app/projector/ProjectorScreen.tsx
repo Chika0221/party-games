@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { playerUrl, Qr } from "party-kit/client";
+import { playerUrl, Qr, withBase } from "party-kit/client";
 import { generationLabel } from "@/app/components/generations";
 import { Check, Logo, Maru } from "@/app/components/Marks";
 import { PLACES } from "@/app/components/places";
@@ -151,7 +151,7 @@ function Lobby({ view }: { view: ProjectorView }) {
           部屋コード
           <b>{view.code}</b>
         </p>
-        <p className="lobby-host">{window.location.host}</p>
+        <p className="lobby-host">{window.location.host + withBase("")}</p>
       </div>
       <div className="lobby-players">
         <p className="lobby-count">

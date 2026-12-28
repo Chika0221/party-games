@@ -1,21 +1,18 @@
-"use client";
-
 import { useState } from "react";
+import { playerUrl, withBase, type Reply } from "party-kit/client";
 import { generationLabel } from "@/app/components/generations";
 import { Check, Logo } from "@/app/components/Marks";
 import { PLACES } from "@/app/components/places";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { RoundsStepper } from "@/app/components/RoundsStepper";
 import { Ruby } from "@/app/components/Ruby";
-import { playerUrl, useOrigin } from "@/app/lib/browser";
-import { hostKey, readStorage } from "@/app/lib/storage";
-import { useRoom } from "@/app/lib/useRoom";
-import type { HostView, Phase, Reply } from "@/shared/types";
+import { useRoom } from "@/app/lib/party";
+import type { HostView, Phase } from "@/shared/types";
 import { ConfirmButton } from "./ConfirmButton";
 import { Participants } from "./Participants";
 import { TopicPicker } from "./TopicPicker";
 
-export type Act = (action: { type: string; [key: string]: unknown }) => Promise<Reply<{ topicId?: string }>>;
+export type Act = (action: { type: string; [key: string]: unknown }) => Promise<Reply>;
 
 const PHASE_TITLE: Record<Phase, string> = {
   lobby: "参加受付中",
@@ -40,14 +37,14 @@ const ADVANCE_LABEL: Partial<Record<Phase, string>> = {
 };
 
 export function HostScreen({ code }: { code: string }) {
-  const { status, online, view, call } = useRoom("host", code);
+  const { status, online, view, act: send } = useRoom("host", code);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!code || status !== "ready" || !view) return <RoomGate path="/admin" code={code} status={status} />;
 
-  const act: Act = async (action) => {
+  const act: Act = async ({ type, ...payload }) => {
     setBusy(true);
-    const reply = await call("host_action", { room: code, token: readStorage(hostKey(code)), action });
+    const reply = await send(type, payload);
     setBusy(false);
     setError(reply.ok ? "" : reply.message);
     return reply;
@@ -73,10 +70,9 @@ export function HostScreen({ code }: { code: string }) {
 }
 
 function HostHeader({ code }: { code: string }) {
-  const origin = useOrigin();
   const [copied, setCopied] = useState(false);
-  const url = playerUrl(origin, code);
-  const isLocal = /^https?:\/\/(localhost|127\.)/.test(origin);
+  const url = playerUrl(code);
+  const isLocal = /^https?:\/\/(localhost|127\.)/.test(window.location.origin);
   return (
     <header className="host-header">
       <Logo />
@@ -84,7 +80,7 @@ function HostHeader({ code }: { code: string }) {
         部屋コード <b>{code}</b>
       </p>
       <div className="host-links">
-        <a className="btn btn-ink" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/projector?room=${code}`} target="_blank" rel="noreferrer">
+        <a className="btn btn-ink" href={withBase(`/projector?room=${code}`)} target="_blank" rel="noreferrer">
           大画面を開く
         </a>
         <button

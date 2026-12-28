@@ -1,15 +1,10 @@
-"use client";
-
-import { useRouter } from "next/navigation";
+import { navigate } from "party-kit/client";
 import { useState } from "react";
-import { io } from "socket.io-client";
 import { ROUNDS_DEFAULT } from "@/shared/constants.mjs";
 import { RoundsStepper } from "./components/RoundsStepper";
-import { hostKey, writeStorage } from "./lib/storage";
-import { request } from "./lib/useRoom";
+import { createRoom } from "./lib/party";
 
 export function CreateRoom() {
-  const router = useRouter();
   const [rounds, setRounds] = useState(ROUNDS_DEFAULT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -17,20 +12,9 @@ export function CreateRoom() {
   async function create() {
     setBusy(true);
     setError("");
-    const socket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
-    // つながらないときも「作成中」のまま止めない。
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 6000);
-      socket.once("connect", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-    const reply = await request<{ room: string; token: string }>(socket, "create_room", { totalRounds: rounds });
-    socket.disconnect();
+    const reply = await createRoom({ totalRounds: rounds });
     if (reply.ok) {
-      writeStorage(hostKey(reply.room), reply.token);
-      router.push(`/admin?room=${reply.room}`);
+      navigate(`/admin?room=${reply.room}`);
     } else {
       setError(reply.message);
       setBusy(false);

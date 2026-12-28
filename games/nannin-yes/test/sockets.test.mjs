@@ -1,88 +1,67 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { after, before, test } from "node:test";
-import { Server } from "socket.io";
-import { io as connect } from "socket.io-client";
-import { ROOM_TTL_MS } from "../server/game.mjs";
-import { attachGame } from "../server/sockets.mjs";
+import { ROOM_TTL_MS } from "party-kit/server";
+import { boot } from "./server.mjs";
 
-let server, io, game, url;
+let server;
 let time = 0;
-const clients = [];
-
-before(async () => {
-  server = createServer();
-  io = new Server(server);
-  game = attachGame(io, { now: () => time });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  url = `http://127.0.0.1:${server.address().port}`;
-});
-
-after(async () => {
-  clients.forEach((client) => client.close());
-  game.stop();
-  await io.close();
-});
-
-function open() {
-  const client = connect(url, { transports: ["websocket"], forceNew: true });
-  client.received = [];
-  client.onAny((event, data) => client.received.push({ event, data }));
-  clients.push(client);
-  return client;
-}
-const send = (client, event, payload) => client.timeout(2000).emitWithAck(event, payload);
+before(async () => (server = await boot({ now: () => time })));
+after(() => server.stop());
 
 test("認証・復帰・秘密・期限切れ", async () => {
+  const { open } = server;
   const host = open();
-  const { room, token } = await send(host, "create_room", { totalRounds: 3 });
+  const { room, token } = await host.send("create_room", { totalRounds: 3 });
   assert.match(room, /^[A-Z0-9]{4}$/);
-  const act = (action, using = token) => send(host, "host_action", { room, token: using, action });
-  await send(host, "enter_host", { room, token });
+  assert.equal((await host.enter("host", room, token)).view.totalRounds, 3);
 
   const phone = open();
-  const { deviceToken } = await send(phone, "enter_player", { room: room.toLowerCase() });
-  assert.equal((await send(phone, "join", { name: "あき", generation: "teen" })).ok, true);
+  const { token: deviceToken } = await phone.enter("player", room.toLowerCase());
+  assert.equal((await phone.act("join", { name: "あき", generation: "teen" })).ok, true);
 
   // 司会者トークンがなければ、参加者からも操作できない
   for (const bad of ["x", "", null, deviceToken, undefined]) {
-    assert.equal((await send(phone, "host_action", { room, token: bad, action: { type: "start_topic", topicId: "b1" } })).code, "not_host");
-    assert.equal((await send(phone, "enter_host", { room, token: bad })).code, "not_host");
+    assert.equal((await phone.enter("host", room, bad)).code, "not_host");
+    assert.equal((await phone.act("start_topic", { topicId: "b1", token: bad })).code, "forbidden");
   }
   // 壊れた入力でもサーバーは落ちない
-  for (const event of ["create_room", "enter_player", "enter_projector", "join", "answer", "host_action"]) {
-    for (const payload of [null, 1, "x", [], {}]) await send(open(), event, payload);
-    phone.emit(event);
+  for (const event of ["create_room", "enter", "action"]) {
+    for (const payload of [null, 1, "x", [], {}]) await open().send(event, payload);
   }
+  for (const type of ["join", "answer"]) {
+    for (const payload of [null, 1, "x", [], {}]) assert.equal((await phone.act(type, payload)).ok, false);
+  }
+  for (const type of [null, {}, "constructor", "__proto__"]) assert.equal((await host.act(type)).code, "forbidden");
 
-  await act({ type: "start_topic", topicId: "b1" });
-  const view = host.received.at(-1).data;
+  await host.act("start_topic", { topicId: "b1" });
+  const view = host.lastView();
   assert.equal(view.phase, "answering");
   const playerId = view.players[0].id;
 
   // 公開IDを知っていても、別の端末からは回答できない
   const other = open();
-  await send(other, "enter_player", { room });
-  assert.equal((await send(other, "answer", { playerId, roundId: view.round.id, yes: true, guess: 1 })).code, "not_your_player");
-  assert.equal((await send(phone, "answer", { playerId, roundId: view.round.id, yes: true, guess: 1 })).ok, true);
+  await other.enter("player", room);
+  const answer = { playerId, roundId: view.round.id, yes: true, guess: 1 };
+  assert.equal((await other.act("answer", answer)).code, "not_your_player");
+  assert.equal((await phone.act("answer", answer)).ok, true);
 
   // 切断しても残り、同じトークンで復帰する
   phone.close();
-  while (host.received.at(-1).data.players[0].connected) await new Promise((r) => setTimeout(r, 10));
+  while (host.lastView().players[0].connected) await new Promise((r) => setTimeout(r, 10));
   const back = open();
-  const again = await send(back, "enter_player", { room, deviceToken });
-  assert.equal(again.deviceToken, deviceToken);
+  const again = await back.enter("player", room, deviceToken);
+  assert.equal(again.token, deviceToken);
   assert.deepEqual(again.view.me.map((p) => [p.id, p.answered]), [[playerId, true]]);
-  assert.equal(host.received.at(-1).data.players[0].connected, true);
+  assert.equal(host.lastView().players[0].connected, true);
 
   for (const client of [host, other, back]) {
     const text = JSON.stringify(client.received);
     assert.ok(!text.includes(token) && !text.includes(deviceToken));
   }
 
-  assert.equal((await send(open(), "enter_projector", { room: "ZZZZ" })).code, "room_not_found");
+  assert.equal((await open().enter("projector", "ZZZZ")).code, "room_not_found");
   time = ROOM_TTL_MS * 2;
-  game.sweep();
-  assert.equal((await send(back, "enter_player", { room, deviceToken })).code, "room_not_found");
+  server.rooms.sweep();
+  assert.equal((await back.enter("player", room, deviceToken)).code, "room_not_found");
   assert.equal(back.received.at(-1).event, "room_gone");
 });

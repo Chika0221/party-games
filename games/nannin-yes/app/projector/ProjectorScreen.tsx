@@ -1,14 +1,11 @@
-"use client";
-
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { playerUrl, Qr } from "party-kit/client";
 import { generationLabel } from "@/app/components/generations";
 import { Check, Logo, Maru } from "@/app/components/Marks";
 import { PLACES } from "@/app/components/places";
-import { Qr } from "@/app/components/Qr";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Ruby } from "@/app/components/Ruby";
-import { playerUrl, useOrigin } from "@/app/lib/browser";
-import { useRoom } from "@/app/lib/useRoom";
+import { useRoom } from "@/app/lib/party";
 import { stripRuby } from "@/shared/ruby.mjs";
 import type { ProjectorView, Ranked } from "@/shared/types";
 import { CountUp } from "./CountUp";
@@ -137,7 +134,6 @@ function NameTags({ players }: { players: ProjectorView["players"] }) {
 }
 
 function Lobby({ view }: { view: ProjectorView }) {
-  const origin = useOrigin();
   return (
     <section className="lobby">
       <div className="lobby-title">
@@ -147,7 +143,7 @@ function Lobby({ view }: { view: ProjectorView }) {
         </p>
       </div>
       <div className="lobby-join">
-        {origin && <Qr value={playerUrl(origin, view.code)} className="lobby-qr" />}
+        <Qr value={playerUrl(view.code)} className="lobby-qr" />
         <p>
           スマホで読み取って参加
         </p>
@@ -155,7 +151,7 @@ function Lobby({ view }: { view: ProjectorView }) {
           部屋コード
           <b>{view.code}</b>
         </p>
-        <p className="lobby-host">{origin.replace(/^https?:\/\//, "")}</p>
+        <p className="lobby-host">{window.location.host}</p>
       </div>
       <div className="lobby-players">
         <p className="lobby-count">

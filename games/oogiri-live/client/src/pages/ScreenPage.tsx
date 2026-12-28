@@ -1,6 +1,7 @@
 import type { RoomState } from '../../../shared/protocol.ts'
-import { ConnectionBanner, EndedPage, HomeLink, Notice, Page } from '../components/layout.tsx'
-import { useRoomConnection, type ShowClock } from '../lib/connection.ts'
+import { ConnectionBanner, EndedPage } from '../components/layout.tsx'
+import { RoomGate } from '../components/RoomGate.tsx'
+import { isRoomLost, useRoomConnection, type ShowClock } from '../lib/connection.ts'
 import { ChatStage } from './screen/ChatStage.tsx'
 import { Lobby } from './screen/Lobby.tsx'
 import { FinalStage, ResultStage } from './screen/results.tsx'
@@ -9,14 +10,7 @@ import { ScreenSound } from './screen/ScreenSound.tsx'
 export function ScreenPage({ code }: { code: string }) {
   const { online, ended, room, likes, deadline, show, send, retry } = useRoomConnection({ code, role: 'screen' })
 
-  if (ended === 'room_not_found' && !room) {
-    return (
-      <Page>
-        <Notice title="ルームが見つかりません">司会の画面から、大画面を開き直してください。</Notice>
-        <HomeLink />
-      </Page>
-    )
-  }
+  if (isRoomLost(ended)) return <RoomGate page="projector" code={code} />
   if (ended) return <EndedPage reason={ended} onRetry={retry} />
   return (
     <>

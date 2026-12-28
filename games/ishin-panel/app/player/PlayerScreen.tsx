@@ -1,30 +1,21 @@
-"use client";
-
 import { useState } from "react";
-import { NAME_MAX } from "@/shared/constants.mjs";
+import { GAME_TITLE, NAME_MAX } from "@/shared/constants.mjs";
 import { Board, OfflineBar, RoomGate, rateText, resultText, teamName } from "@/app/components/Shared";
-import { useRoom } from "@/app/lib/useRoom";
+import { useRoom } from "@/app/lib/party";
+import { useSend } from "@/app/lib/useSend";
 
 export function PlayerScreen({ code }: { code: string }) {
-  const { status, online, view, call } = useRoom("player", code);
+  const { status, online, view, act } = useRoom("player", code);
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, send } = useSend(act);
   if (status !== "ready" || !view) return <RoomGate path="/player" code={code} status={status} />;
-
-  async function send(event: string, payload: object) {
-    setBusy(true);
-    const reply = await call(event, payload);
-    setError(reply.ok ? "" : reply.message);
-    setBusy(false);
-  }
 
   const { me, round, phase } = view;
   if (!me) {
     return (
       <main className="mx-auto grid max-w-md gap-4 p-4 pt-10">
         <OfflineBar online={online} />
-        <h1 className="text-3xl">以心伝心パネル</h1>
+        <h1 className="text-3xl">{GAME_TITLE}</h1>
         {phase === "finished" ? <p>このゲームは終わりました。</p> : (
           <form className="box grid gap-3" onSubmit={(e) => { e.preventDefault(); void send("join", { name }); }}>
             <label className="font-bold">

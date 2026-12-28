@@ -1,14 +1,10 @@
-"use client";
-
-import { TEAMS } from "@/shared/constants.mjs";
-import { Qr } from "@/app/components/Qr";
+import { Qr, playerUrl } from "party-kit/client";
+import { GAME_TITLE, TEAMS } from "@/shared/constants.mjs";
 import { Board, OfflineBar, RoomGate, rateText, resultText, teamName } from "@/app/components/Shared";
-import { playerUrl, useOrigin } from "@/app/lib/browser";
-import { useRoom } from "@/app/lib/useRoom";
+import { useRoom } from "@/app/lib/party";
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
-  const origin = useOrigin();
   if (status !== "ready" || !view) return <RoomGate path="/projector" code={code} status={status} />;
   const { phase, round } = view;
   const winners = view.scores.filter((s) => s.rank === 1);
@@ -18,12 +14,12 @@ export function ProjectorScreen({ code }: { code: string }) {
       <OfflineBar online={online} />
       <header className="flex items-baseline justify-between gap-[2vw]">
         <h1 className="text-[2.4em]">
-          {phase === "lobby" ? "以心伝心パネル"
+          {phase === "lobby" ? GAME_TITLE
             : phase === "finished" ? `${winners.map((s) => teamName(s.team)).join("・")} ${winners.length > 1 ? "同時優勝！" : "優勝！"}`
             : round?.topic}
         </h1>
         <p className="shrink-0 text-[1.2em] font-bold">
-          {round && phase !== "finished" ? (round.number === view.totalRounds ? "最終問題" : `第${round.number}問 / 全${view.totalRounds}問`) : `部屋 ${view.code}`}
+          {round && phase !== "finished" ? (round.number === view.totalRounds ? "最終問題" : `第${round.number}問 / 全${view.totalRounds}問`) : `部屋 ${code}`}
         </p>
       </header>
       <div className="screen-main">
@@ -40,8 +36,8 @@ export function ProjectorScreen({ code }: { code: string }) {
         <aside className="side">
           {phase === "lobby" && (
             <div className="grid min-h-0 justify-items-center gap-[1vh] rounded-lg bg-white p-[1vw]">
-              {origin && <Qr value={playerUrl(origin, view.code)} className="h-[48vh] max-w-full" />}
-              <p className="text-[2.6em] font-black tracking-widest">{view.code}</p>
+              <Qr value={playerUrl(code)} className="h-[48vh] max-w-full" />
+              <p className="text-[2.6em] font-black tracking-widest">{code}</p>
               <p className="text-[1.2em] font-bold">参加者 {view.playerCount}人</p>
             </div>
           )}

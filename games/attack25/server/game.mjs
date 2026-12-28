@@ -15,11 +15,13 @@ import { MediaStage } from "./stage.mjs";
 /** 満席のとき、これ以上切断している席は新しい参加者に譲る */
 export const SEAT_RELEASE_MS = 30_000;
 export const HISTORY_MAX = 50;
+/** パネルを1枚ずつひっくり返す間隔 */
+export const FLIP_INTERVAL_MS = 600;
 
 /** @typedef {import("../shared/types").AttackPhase} AttackPhase */
-/** @typedef {import("../shared/types").GameState} GameState */
+/** @typedef {import("../shared/types").PublicState} PublicState */
 /** @typedef {import("../shared/types").BuzzedPlayer} BuzzedPlayer */
-/** @typedef {{ id: string, token: string, name: string, color: number, socketId: string | null, disconnectedAt: number }} Player */
+/** @typedef {{ id: string, deviceId: string, name: string, color: number, connected: boolean, disconnectedAt: number }} Player */
 /** @typedef {{ board: number[], attackPhase: AttackPhase, attackUsed: boolean, lastPlaced: number | null, erasedPanels: number[] }} Snapshot */
 
 const OK = Object.freeze({ success: true });
@@ -30,8 +32,6 @@ const fail = (message) => ({ success: false, message });
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 /** @param {unknown} v */
 const isPanelIndex = (v) => Number.isInteger(v) && v >= 0 && v < PANEL_COUNT;
-/** @param {unknown} v */
-const isToken = (v) => typeof v === "string" && /^[0-9a-f]{32}$/.test(v);
 /** @param {string} name */
 const nameKey = (name) => name.normalize("NFKC").toLowerCase();
 
@@ -40,10 +40,12 @@ const nameKey = (name) => name.normalize("NFKC").toLowerCase();
  */
 export class Game {
   /**
-   * @param {{ now?: () => number, assetKind?: (id: string) => import("../shared/types").AssetKind | null }} [options]
+   * @param {{ now?: () => number, flipIntervalMs?: number, assetKind?: (id: string) => import("../shared/types").AssetKind | null }} [options]
    *   assetKind は、アップロード済み素材の種類を返す。なければ null
    */
-  constructor({ now, assetKind = () => null } = {}) {
+  constructor({ now = Date.now, flipIntervalMs = FLIP_INTERVAL_MS, assetKind = () => null } = {}) {
+    this.now = now;
+    this.flipIntervalMs = flipIntervalMs;
     this.assetKind = assetKind;
     /** 隠し絵・映像・音楽の進み具合 */
     this.stage = new MediaStage({ now });
@@ -67,29 +69,34 @@ export class Game {
     this.erasedPanels = [];
     /** これからひっくり返すマス @type {number[]} */
     this.pendingFlips = [];
+    /** 次の1枚をひっくり返す時刻（ミリ秒） */
+    this.flipAt = 0;
     /** @type {Snapshot[]} */
     this.history = [];
     this.nextPlayerId = 1;
   }
 
-  /** @param {GameState["role"]} role @returns {Omit<GameState, "soundBoard" | "boards" | "assets">} */
+  /**
+   * 画面へ送る内容。解答は、表示するまで司会者にだけ、素材は参加者以外にだけ入れる。
+   * @param {"host" | "projector" | "player"} role
+   * @returns {PublicState}
+   */
   view(role) {
     return {
-      role,
       board: [...this.board],
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
         color: p.color,
-        connected: p.socketId !== null,
+        connected: p.connected,
         lockedOut: this.lockedColors.has(p.color),
       })),
       buzzed: this.buzzed && { ...this.buzzed },
       questionText: this.questionText,
-      answerText: role === "admin" || this.showAnswer ? this.answerText : "",
+      answerText: role === "host" || this.showAnswer ? this.answerText : "",
       showAnswer: this.showAnswer,
       format: this.stage.format,
-      media: role === "viewer" ? null : this.stage.view(),
+      media: role === "player" ? null : this.stage.view(),
       attackPhase: this.attackPhase,
       attackUsed: this.attackUsed,
       lastPlaced: this.lastPlaced,
@@ -101,19 +108,25 @@ export class Game {
 
   // ---- 参加者 ----
 
+  /** @param {string} deviceId */
+  #playerOf(deviceId) {
+    return this.players.find((p) => p.deviceId === deviceId);
+  }
+
+  /** その端末の席。なければ null @param {string} deviceId */
+  seatOf(deviceId) {
+    const player = this.#playerOf(deviceId);
+    return player ? { id: player.id, name: player.name, color: player.color } : null;
+  }
+
   /**
-   * @param {string} socketId
-   * @param {unknown} payload { name, token }
-   * @param {number} now
+   * @param {string} deviceId 端末の公開ID
+   * @param {unknown} payload { name }
    */
-  join(socketId, payload, now) {
-    if (!isObject(payload) || typeof payload.name !== "string" || !isToken(payload.token)) {
-      return fail("参加情報が正しくありません。");
-    }
-    const token = /** @type {string} */ (payload.token);
-    if (this.players.some((p) => p.socketId === socketId)) return fail("既に参加しています。");
-    // 応答が届かず再送された場合は、同じ席に戻す
-    if (this.players.some((p) => p.token === token)) return this.resume(socketId, { token, takeOver: true });
+  join(deviceId, payload) {
+    if (!isObject(payload) || typeof payload.name !== "string") return fail("参加情報が正しくありません。");
+    // 応答が届かず再送された場合は、元の席のままにする
+    if (this.#playerOf(deviceId)) return OK;
 
     const name = payload.name.replace(/[\p{Cc}\s]+/gu, " ").trim();
     if (!name) return fail("名前を入力してください。");
@@ -129,9 +142,9 @@ export class Game {
       released = this.players
         .filter(
           (p) =>
-            p.socketId === null &&
+            !p.connected &&
             p.id !== this.buzzed?.id &&
-            now - p.disconnectedAt >= SEAT_RELEASE_MS,
+            this.now() - p.disconnectedAt >= SEAT_RELEASE_MS,
         )
         .sort((a, b) => a.disconnectedAt - b.disconnectedAt)[0];
       if (!released) return fail("すでに満席のため、これ以上参加できません。");
@@ -145,46 +158,23 @@ export class Game {
       this.lockedColors.delete(released.color);
     }
     const color = /** @type {number} */ (released?.color ?? freeColor);
-    const player = { id: `p${this.nextPlayerId++}`, token, name, color, socketId, disconnectedAt: 0 };
-    this.players.push(player);
-    return { success: true, id: player.id, name, color };
+    this.players.push({ id: `p${this.nextPlayerId++}`, deviceId, name, color, connected: true, disconnectedAt: 0 });
+    return OK;
   }
 
-  /**
-   * 保存済みトークンで元の席に戻る。replaced は、席を引き継がれた古い接続。
-   * @param {string} socketId
-   * @param {unknown} payload { token, takeOver }
-   */
-  resume(socketId, payload) {
-    const player = isObject(payload) && this.players.find((p) => p.token === payload.token);
-    if (!player) {
-      return { ...fail("参加情報が見つかりません。もう一度参加してください。"), reason: "notFound" };
-    }
-    const replaced = player.socketId !== null && player.socketId !== socketId ? player.socketId : null;
-    if (replaced && payload.takeOver !== true) {
-      return { ...fail("この席は別の画面で使用中です。"), reason: "inUse" };
-    }
-    if (this.players.some((p) => p !== player && p.socketId === socketId)) {
-      return fail("既に参加しています。");
-    }
-    player.socketId = socketId;
-    return { success: true, id: player.id, name: player.name, color: player.color, replaced };
+  /** @param {string} deviceId */
+  leave(deviceId) {
+    if (!this.#playerOf(deviceId)) return fail("参加していません。");
+    this.players = this.players.filter((p) => p.deviceId !== deviceId);
+    return OK;
   }
 
-  /** @param {string} socketId */
-  leave(socketId) {
-    const before = this.players.length;
-    this.players = this.players.filter((p) => p.socketId !== socketId);
-    return this.players.length < before ? OK : fail("参加していません。");
-  }
-
-  /** 席は残したまま切断中にする @param {string} socketId @param {number} now */
-  disconnect(socketId, now) {
-    const player = this.players.find((p) => p.socketId === socketId);
-    if (!player) return false;
-    player.socketId = null;
-    player.disconnectedAt = now;
-    return true;
+  /** 接続の有無を記録する。切断しても席は残す @param {string} deviceId @param {boolean} connected */
+  setConnected(deviceId, connected) {
+    const player = this.#playerOf(deviceId);
+    if (!player || player.connected === connected) return;
+    player.connected = connected;
+    player.disconnectedAt = connected ? 0 : this.now();
   }
 
   resetPlayers() {
@@ -196,9 +186,9 @@ export class Game {
 
   // ---- 早押し ----
 
-  /** @param {string} socketId */
-  buzz(socketId) {
-    const player = this.players.find((p) => p.socketId === socketId);
+  /** @param {string} deviceId */
+  buzz(deviceId) {
+    const player = this.#playerOf(deviceId);
     if (!player) return fail("参加していません。");
     if (this.buzzed) return fail("他の人が解答中です。");
     if (this.lockedColors.has(player.color)) return fail("この問題はもう解答できません。");
@@ -221,7 +211,7 @@ export class Game {
     if (!this.buzzed) return fail("解答者がいません。");
     this.lockedColors.add(this.buzzed.color);
     this.buzzed = null;
-    if (this.players.some((p) => p.socketId !== null && !this.lockedColors.has(p.color))) {
+    if (this.players.some((p) => p.connected && !this.lockedColors.has(p.color))) {
       this.stage.resumeHeld();
     }
     return OK;
@@ -257,14 +247,15 @@ export class Game {
     const format = questionText === "" ? "text" : (payload.format ?? this.stage.format);
     if (!isFormat(format)) return fail("クイズの形式が正しくありません。");
     const media = format === "text" ? null : (payload.media ?? this.stage.ref);
-    if (media !== null) {
+    const mediaChanged = format !== this.stage.format || media !== this.stage.ref;
+    // 出題中の素材は、サーバーの再起動で消えていても、解答の表示まで進められるようにする
+    if (media !== null && mediaChanged) {
       const problem = this.#checkMedia(format, media);
       if (problem) return fail(problem);
     }
 
     // 「この曲は？」のように問題文が同じでも、素材が違えば別の問題
-    const changed =
-      questionText !== this.questionText || format !== this.stage.format || media !== this.stage.ref;
+    const changed = questionText !== this.questionText || mediaChanged;
     if (changed) this.stage.set(format, /** @type {string | null} */ (media));
     if (showAnswer) this.stage.revealAll();
 
@@ -371,6 +362,7 @@ export class Game {
     this.pendingFlips = getFlippablePanels(this.board, index, color);
     this.#fill(index, color);
     this.lastPlaced = index;
+    this.flipAt = this.now() + this.flipIntervalMs;
     if (this.pendingFlips.length === 0) this.#finishPlacement();
     return OK;
   }
@@ -386,6 +378,7 @@ export class Game {
     const index = this.pendingFlips.shift();
     if (index === undefined || this.lastPlaced === null) return false;
     this.board[index] = this.board[this.lastPlaced];
+    this.flipAt = this.now() + this.flipIntervalMs;
     if (this.pendingFlips.length > 0) return true;
     this.#finishPlacement();
     return false;
@@ -449,5 +442,68 @@ export class Game {
     this.lastPlaced = previous.lastPlaced;
     this.erasedPanels = previous.erasedPanels;
     return OK;
+  }
+
+  // ---- 保存 ----
+
+  /** ファイルに残す形。接続の有無と素材の中身は残さない */
+  save() {
+    const { board, players, buzzed, buzzSeq, questionText, answerText, showAnswer, attackPhase, attackUsed } = this;
+    const { lastPlaced, erasedPanels, pendingFlips, flipAt, history, nextPlayerId } = this;
+    return {
+      stage: this.stage.save(),
+      board,
+      players: players.map(({ id, deviceId, name, color }) => ({ id, deviceId, name, color })),
+      lockedColors: [...this.lockedColors],
+      buzzed, buzzSeq, questionText, answerText, showAnswer, attackPhase, attackUsed,
+      lastPlaced, erasedPanels, pendingFlips, flipAt, history, nextPlayerId,
+    };
+  }
+
+  /** save() の結果から戻す。形がおかしければ例外を投げる @param {any} saved */
+  restore(saved) {
+    /** @param {unknown} ok */
+    const check = (ok) => {
+      if (!ok) throw new Error("保存されたゲームの形が正しくありません");
+    };
+    /** @param {any} v */
+    const isText = (v) => typeof v === "string";
+    /** @param {any} v */
+    const isColor = (v) => PLAYER_COLORS.includes(v);
+    /** @param {any} v */
+    const isCount = (v) => Number.isInteger(v) && v >= 0;
+    /** @param {any} v */
+    const isPanels = (v) => Array.isArray(v) && v.every(isPanelIndex);
+    /** 1手戻す用の記録と共通の部分 @param {any} v */
+    const isSnapshot = (v) =>
+      Array.isArray(v?.board) && v.board.length === PANEL_COUNT &&
+      v.board.every((/** @type {any} */ c) => c === 0 || isColor(c)) &&
+      ["off", "placing", "erasing"].includes(v.attackPhase) && typeof v.attackUsed === "boolean" &&
+      (v.lastPlaced === null || isPanelIndex(v.lastPlaced)) && isPanels(v.erasedPanels);
+
+    check(isSnapshot(saved) && Array.isArray(saved.history) && saved.history.every(isSnapshot));
+    check(isPanels(saved.pendingFlips) && Number.isFinite(saved.flipAt));
+    check([saved.buzzSeq, saved.nextPlayerId].every(isCount));
+    check([saved.questionText, saved.answerText].every(isText) && typeof saved.showAnswer === "boolean");
+    check(Array.isArray(saved.lockedColors) && saved.lockedColors.every(isColor));
+    check(Array.isArray(saved.players) && saved.players.length <= PLAYER_COLORS.length);
+    for (const p of saved.players) check([p?.id, p?.deviceId, p?.name].every(isText) && isColor(p.color));
+    check(new Set(saved.players.map((/** @type {Player} */ p) => p.color)).size === saved.players.length);
+    const { buzzed } = saved;
+    check(
+      buzzed === null ||
+        ([buzzed?.id, buzzed?.name].every(isText) && isColor(buzzed.color) && isCount(buzzed.seq) && typeof buzzed.correct === "boolean"),
+    );
+    this.stage.restore(saved.stage);
+
+    const { board, buzzSeq, questionText, answerText, showAnswer, attackPhase, attackUsed } = saved;
+    const { lastPlaced, erasedPanels, pendingFlips, flipAt, history, nextPlayerId } = saved;
+    Object.assign(this, { board, buzzed, buzzSeq, questionText, answerText, showAnswer, attackPhase, attackUsed });
+    Object.assign(this, { lastPlaced, erasedPanels, pendingFlips, flipAt, history, nextPlayerId });
+    this.lockedColors = new Set(saved.lockedColors);
+    // 全員が切断した扱いで始め、戻ってくるのを待つ。席を譲るまでの時間も、ここから数える
+    this.players = saved.players.map((/** @type {Player} */ { id, deviceId, name, color }) => ({
+      id, deviceId, name, color, connected: false, disconnectedAt: this.now(),
+    }));
   }
 }

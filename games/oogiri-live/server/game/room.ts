@@ -1,4 +1,4 @@
-// 1つのルームの状態と、出入りの規則。通信・時計・乱数には依存せず、必要な値は引数で受け取る。
+// 1つの部屋の状態と、出入りの規則。通信・時計・乱数には依存せず、必要な値は引数で受け取る。
 
 import type { ErrorCode, Phase, SoundSettings } from '../../shared/protocol.ts'
 import { DEFAULT_VOLUME, MAX_PARTICIPANTS, nameKey, normalizeName } from '../../shared/rules.ts'
@@ -43,7 +43,7 @@ export interface Room {
   audibleScreenIds: Set<string>
   /** 効果音の設定。段階が変わっても、新しいゲームでも残す */
   sound: SoundSettings
-  /** 最後に操作や接続の変化があった時刻（ミリ秒） */
+  /** 最後に操作があった時刻（ミリ秒） */
   lastActiveAt: number
 }
 

@@ -19,7 +19,7 @@ type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 export type RequestError = ErrorCode | 'unreachable'
 
 /** 参加したあとに使う操作 */
-type RequestEvent = Exclude<keyof ClientToServerEvents, 'room:create' | 'room:join'>
+type RequestEvent = Exclude<keyof ClientToServerEvents, 'room:create' | 'room:check' | 'room:join'>
 type RequestResult<E extends RequestEvent> =
   | Parameters<NonNullable<Parameters<ClientToServerEvents[E]>[1]>>[0]
   | { ok: false; error: RequestError }
@@ -40,7 +40,7 @@ const openSocket = (): AppSocket =>
     forceNew: true,
   })
 
-/** 1回だけやりとりする。ルームの作成と、初めての参加に使う */
+/** 1回だけやりとりする。部屋の作成と、初めての参加に使う */
 async function requestOnce<T>(send: (socket: AppSocket) => Promise<Result<T>>) {
   const socket = openSocket()
   try {
@@ -54,6 +54,10 @@ async function requestOnce<T>(send: (socket: AppSocket) => Promise<Result<T>>) {
 
 export const createRoom = () =>
   requestOnce((socket) => socket.timeout(TIMEOUT_MS).emitWithAck('room:create', {}))
+
+/** 名前を聞く前に、部屋があるかを確かめる */
+export const checkRoom = (code: string) =>
+  requestOnce((socket) => socket.timeout(TIMEOUT_MS).emitWithAck('room:check', { code }))
 
 export const joinAsNewParticipant = (code: string, name: string) =>
   requestOnce((socket) =>
@@ -103,7 +107,10 @@ function nextShow(previous: ShowClock | null, state: RoomState): ShowClock {
   return { key, startedAt: same ? Math.min(same.startedAt, startedAt) : startedAt, doneAt: null }
 }
 
-/** ルームとの接続を保つ。切れたら自動でつなぎ直し、同じトークンで復帰する */
+/** 部屋がなくなったか、初めからなかった */
+export const isRoomLost = (reason: string | null) => reason === 'room_not_found' || reason === 'room_closed'
+
+/** 部屋との接続を保つ。切れたら自動でつなぎ直し、同じトークンで復帰する */
 export function useRoomConnection(input: { code: string; role: Role; token?: string }) {
   const { code, role, token } = input
   const socketRef = useRef<AppSocket | null>(null)
@@ -190,11 +197,11 @@ export function errorMessage(error: RequestError): string {
     case 'invalid_name':
       return `名前は1〜${MAX_NAME_LENGTH}文字で入力してください。`
     case 'room_not_found':
-      return 'ルームが見つかりません。ルームコードを確かめてください。'
+      return '部屋が見つかりません。部屋コードを確かめてください。'
     case 'room_full':
-      return `このルームは満員です（最大${MAX_PARTICIPANTS}人）。`
+      return `この部屋は満員です（最大${MAX_PARTICIPANTS}人）。`
     case 'too_many_rooms':
-      return '今はこれ以上ルームを作れません。時間をおいて試してください。'
+      return '今はこれ以上部屋を作れません。時間をおいて試してください。'
     case 'name_taken':
       return 'この名前は、ほかの人が使っています。別の名前を入力してください。'
     case 'invalid_text':

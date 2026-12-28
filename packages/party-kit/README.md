@@ -4,11 +4,11 @@
 
 | 入口 | 中身 |
 | --- | --- |
-| `party-kit/server` | `startServer({ next, game })`、`attachRooms(io, game, { now })`、`GameError(message, code)`、`ROOM_TTL_MS` |
-| `party-kit/client` | `createPartyClient<Views>(name)` → `{ createRoom, useRoom }`、`Qr`、`playerUrl`、`useOrigin`、型 `Reply` / `RoomStatus` |
+| `party-kit/server` | `startServer({ root, game, dataDir, handleRequest })`、`GameError(message, code)`、`attachRooms(io, game, { now, rooms, onChange })`、`serveBuilt({ dir, basePath })`、`ROOM_TTL_MS`、`EMPTY_ROOM_MS` |
+| `party-kit/client` | `createPartyClient<Views>(name)` → `{ createRoom, useRoom, hostToken }`、`usePage`、`navigate`、`Link`、`withBase`、`playerUrl`、`Qr`、型 `Reply` / `RoomStatus` / `Notice` |
 | `party-kit/shared` | `CODE_LENGTH`、`CODE_ALPHABET`、`normalizeCode` |
 
-- `next` はゲームから渡します。ここで読み込むと、ゲームとは別の版になることがあるためです
-- React は、使うゲームと同じ版にそろえます
-- `client` は TypeScript のまま配り、ゲーム側の Turbopack が変換します
-- 部屋のファイル保存とタイマーはありません
+- 部屋コードとQRコードでの参加、司会者の合言葉、自動の復帰、部屋のファイル保存を受け持ちます
+- 本番はビルド済みの画面（`dist`、ハブからなら `dist-hub`）を配ります。開発中だけ Vite を読み込み、同じポートで動かします
+- React と Vite は、使うゲームと同じ版にそろえます
+- `client` は TypeScript のまま配り、ゲーム側の Vite が変換します

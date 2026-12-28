@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect } from "react";
 
 const TARGET = "button, a.btn, .choice";

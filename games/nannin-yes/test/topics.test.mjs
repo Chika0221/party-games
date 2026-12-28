@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BUILTIN_TOPICS } from "../server/topics.mjs";
-import { CODE_ALPHABET, GENERATIONS, TOPIC_MAX, normalizeCode } from "../shared/constants.mjs";
+import { CODE_ALPHABET, normalizeCode } from "party-kit/shared";
+import { GENERATIONS, TOPIC_MAX } from "../shared/constants.mjs";
 import { parseRuby, stripRuby } from "../shared/ruby.mjs";
 import { pickUnusedTopic } from "../shared/topics.mjs";
 

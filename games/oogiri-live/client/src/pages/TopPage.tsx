@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { NameForm } from '../components/NameForm.tsx'
 import { ErrorText, Page } from '../components/layout.tsx'
+import { CodeForm } from '../components/RoomGate.tsx'
 import { Button } from '../components/ui/button.tsx'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.tsx'
 import { createRoom, errorMessage } from '../lib/connection.ts'
+import { pageUrl } from '../lib/routes.ts'
 import { saveToken } from '../lib/tokens.ts'
 
 const STORAGE_ERROR = 'ブラウザにデータを保存できません。プライベートモードを解除するか、別のブラウザで開いてください。'
@@ -17,7 +18,7 @@ export function TopPage() {
     setCreating(true)
     const result = await createRoom()
     if (result.ok && saveToken('host', result.code, result.token)) {
-      location.assign(`${import.meta.env.BASE_URL}host/${result.code}`)
+      location.assign(pageUrl(import.meta.env.BASE_URL, 'admin', result.code))
       return
     }
     setCreating(false)
@@ -34,15 +35,10 @@ export function TopPage() {
       </header>
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>ルームに入る</CardTitle>
+          <CardTitle role="heading" aria-level={2}>参加する</CardTitle>
         </CardHeader>
         <CardContent>
-          <NameForm
-            onJoined={(code, token) => {
-              if (saveToken('participant', code, token)) location.assign(`${import.meta.env.BASE_URL}room/${code}`)
-              else setError(STORAGE_ERROR)
-            }}
-          />
+          <CodeForm page="player" label="参加する" />
         </CardContent>
       </Card>
       <Card>
@@ -51,7 +47,7 @@ export function TopPage() {
         </CardHeader>
         <CardContent>
           <Button variant="outline" className="w-full" onClick={create} disabled={creating}>
-            {creating ? '作っています…' : 'ルームを作る'}
+            {creating ? '作っています…' : '部屋を作る'}
           </Button>
         </CardContent>
       </Card>

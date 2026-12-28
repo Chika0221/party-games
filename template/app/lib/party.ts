@@ -1,5 +1,3 @@
-"use client";
-
 import { createPartyClient } from "party-kit/client";
 import type { Views } from "@/shared/types";
 

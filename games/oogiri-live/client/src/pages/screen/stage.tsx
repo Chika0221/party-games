@@ -15,3 +15,12 @@ export function Likes({ count, size }: { count: number; size: number }) {
     </span>
   )
 }
+
+/** 途中から参加する人のための部屋コード */
+export function JoinCode({ code }: { code: string }) {
+  return (
+    <span className="shrink-0 whitespace-nowrap">
+      途中参加 <b className="font-mono tracking-wider">{code}</b>
+    </span>
+  )
+}

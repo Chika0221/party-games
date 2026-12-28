@@ -9,7 +9,7 @@ import { toHostState, toRoomState, toScreenState } from '../server/game/views.ts
 import type { RoomState } from '../shared/protocol.ts'
 import { answerTimeline, questionTimeline, revealTimeline } from '../shared/timeline.ts'
 
-const base = { code: 'ACDEFG', step: 1, participantCount: 3, maxParticipants: 50 }
+const base = { code: 'ACDE', step: 1, participantCount: 3, maxParticipants: 50 }
 const round = { id: 1, number: 1, question: '桃太郎を3行で要約して' }
 const show = { key: 'k', startedAt: 1_000, doneAt: null }
 const presenting = (text: string): RoomState => ({
@@ -187,7 +187,7 @@ test('読み込めなければ error になり、もう一度試せる', async (
 })
 
 test('効果音の設定は、正しい値だけを受け付け、進行の番号を変えない', () => {
-  const room = createRoom({ code: 'ACDEFG', hostToken: 's', now: 0 })
+  const room = createRoom({ code: 'ACDE', hostToken: 's', now: 0 })
   assert.deepEqual(setSound(room, { volume: 30 }), { ok: true })
   assert.deepEqual(setSound(room, { muted: true }), { ok: true })
   assert.deepEqual(room.sound, { muted: true, volume: 30 })
@@ -201,7 +201,7 @@ test('効果音の設定は、正しい値だけを受け付け、進行の番�
 })
 
 test('音を出せる大画面の数は、切断すると減る', () => {
-  const room = createRoom({ code: 'ACDEFG', hostToken: 's', now: 0 })
+  const room = createRoom({ code: 'ACDE', hostToken: 's', now: 0 })
   assert.equal(setScreenAudible(room, 'x', true).ok, false)
   room.screenConnectionIds.add('x').add('y')
   assert.equal(setScreenAudible(room, 'x', 'yes').ok, false)

@@ -1,33 +1,17 @@
-"use client";
-
-import { useRouter } from "next/navigation";
+import { navigate } from "party-kit/client";
 import { useState } from "react";
-import { io } from "socket.io-client";
-import { hostKey, writeStorage } from "./lib/storage";
-import { request } from "./lib/useRoom";
+import { createRoom } from "./lib/party";
 
 export function CreateRoom() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function create() {
     setBusy(true);
     setError("");
-    const socket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
-    // つながらないときも「作成中」のまま止めない。
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 6000);
-      socket.once("connect", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-    const reply = await request<{ room: string; token: string }>(socket, "create_room", {});
-    socket.disconnect();
+    const reply = await createRoom();
     if (reply.ok) {
-      writeStorage(hostKey(reply.room), reply.token);
-      router.push(`/admin?room=${reply.room}`);
+      navigate(`/admin?room=${reply.room}`);
     } else {
       setError(reply.message);
       setBusy(false);

@@ -3,47 +3,47 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "type": "module",
   "hub": {
     "title": "朝からそれ正解",
     "description": "お題に全員で答え、順番にオープンする。正解は司会者が決める",
-    "people": "2人から",
-    "note": "部屋の名前は自由に決められます。同じ名前を入れた人どうしが、同じ部屋になります。",
+    "people": "2〜60人",
     "server": "server.mjs",
     "links": [
       {
-        "label": "参加・大画面",
+        "label": "部屋を作る・参加する",
         "path": "/"
-      },
-      {
-        "label": "司会する",
-        "path": "/admin"
       }
     ]
   },
   "scripts": {
     "dev": "node server.mjs",
-    "build": "next build",
+    "build": "vite build",
     "start": "NODE_ENV=production node server.mjs",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.mjs\""
   },
   "dependencies": {
-    "clsx": "^2.1.1",
+    "@fontsource-variable/space-grotesk": "^5",
+    "@fontsource/anton": "^5",
+    "@fontsource/yusei-magic": "^5",
     "lucide-react": "^1.23.0",
-    "next": "16.5.3",
+    "party-kit": "*",
     "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "socket.io": "^4.8.3",
-    "socket.io-client": "^4.8.3",
-    "tailwind-merge": "^3.6.0"
+    "react-dom": "19.2.4"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@tailwindcss/vite": "^4",
+    "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
     "eslint": "^9",
-    "eslint-config-next": "16.5.3",
+    "eslint-plugin-react-hooks": "^7",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vite": "^8"
   }
 }

@@ -1,46 +1,11 @@
 import assert from "node:assert/strict";
-import { createServer, request } from "node:http";
-import { setTimeout as sleep } from "node:timers/promises";
+import { request } from "node:http";
 import test from "node:test";
-import { Server } from "socket.io";
-import { io as connect } from "socket.io-client";
-import { MediaStore, parseRange, sniff } from "../server/media.mjs";
-import { attachGame } from "../server/sockets.mjs";
+import { parseRange, sniff } from "../server/media.mjs";
+import { sleep, start } from "./helper.mjs";
 
 const PNG = Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), Buffer.alloc(92, 7)]);
 const MP3 = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(97)]);
-
-async function start(t, limits) {
-  const media = new MediaStore(limits);
-  const http = createServer((req, res) => {
-    if (!media.handle(req, res)) res.writeHead(299).end();
-  });
-  const io = new Server(http);
-  const game = attachGame(io, { media });
-  await new Promise((resolve) => http.listen(0, "127.0.0.1", resolve));
-  const base = `http://127.0.0.1:${http.address().port}`;
-  const clients = [];
-  t.after(async () => {
-    clients.forEach((c) => c.close());
-    http.closeAllConnections();
-    await io.close();
-  });
-  const upload = async (body, headers = {}) => {
-    const response = await fetch(`${base}/media`, { method: "POST", body, headers: { origin: base, ...headers } });
-    return { status: response.status, ...(await response.json()) };
-  };
-  const open = async (register) => {
-    const socket = connect(base, { forceNew: true });
-    clients.push(socket);
-    socket.states = [];
-    socket.on("gameState", (s) => socket.states.push(s));
-    socket.ask = (event, payload) => socket.timeout(1000).emitWithAck(event, payload);
-    await new Promise((resolve) => socket.once("gameState", resolve));
-    if (register) await socket.ask(register, {});
-    return socket;
-  };
-  return { media, game, base, http, upload, open };
-}
 
 test("先頭のバイトだけで形式を決め、SVGとHTMLを断る", () => {
   const pad = (text) => Buffer.concat([Buffer.from(text, "latin1"), Buffer.alloc(20)]);
@@ -70,8 +35,8 @@ test("Range を読む", () => {
 });
 
 test("アップロードした素材を、安全なヘッダーと Range 付きで返す", async (t) => {
-  const { base, upload } = await start(t);
-  const { status, id, kind } = await upload(PNG, { "x-file-name": encodeURIComponent("絵.html") });
+  const { base, upload, createRoom } = await start(t);
+  const { status, id, kind } = await upload(await createRoom(), PNG, { "x-file-name": encodeURIComponent("絵.html") });
   assert.deepEqual([status, kind], [201, "image"]);
   assert.match(id, /^[0-9a-f]{32}$/);
 
@@ -93,7 +58,9 @@ test("アップロードした素材を、安全なヘッダーと Range 付き�
 });
 
 test("別サイトからの送信、未対応の形式、上限超えを断る", async (t) => {
-  const { media, upload } = await start(t, { maxBytes: 150, totalBytes: 250, maxCount: 3 });
+  const { media, upload: send, createRoom } = await start(t, { limits: { maxBytes: 150, totalBytes: 250, maxCount: 3 } });
+  const room = await createRoom();
+  const upload = (body, headers) => send(room, body, headers);
   assert.equal((await upload(PNG, { origin: "https://evil.example" })).status, 403);
   assert.equal((await upload(PNG, { "sec-fetch-site": "cross-site" })).status, 403);
   assert.equal((await upload(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'></svg>"))).status, 415);
@@ -110,16 +77,46 @@ test("別サイトからの送信、未対応の形式、上限超えを断る",
   assert.deepEqual([media.usedBytes, media.receiving], [0, 0]);
 });
 
+test("素材の登録は、部屋を作った端末だけができる", async (t) => {
+  const { media, upload, createRoom } = await start(t);
+  assert.equal((await upload(null, PNG)).status, 403);
+  const room = await createRoom();
+  assert.equal((await upload(null, PNG)).status, 403);
+  assert.equal((await upload({ code: room.code, token: "x".repeat(32) }, PNG)).status, 403);
+  assert.equal((await upload({ code: "ZZZZ", token: room.token }, PNG)).status, 403);
+  assert.deepEqual([media.usedBytes, media.receiving], [0, 0]);
+  assert.equal((await upload(room, PNG)).status, 201);
+  await sleep(50);
+  assert.equal(room.host.last().assets.length, 1);
+});
+
+test("受信中に部屋が閉じたら、素材を残さない", async (t) => {
+  const { media, http, base, createRoom } = await start(t);
+  const room = await createRoom();
+  const req = stream(base, room);
+  const response = new Promise((resolve) => req.on("response", resolve));
+  req.write(PNG);
+  await sleep(50);
+  assert.equal(media.receiving, 1);
+  await room.host.ask("close_room", {});
+  await createRoom();
+  req.end(PNG);
+  assert.equal((await response).statusCode, 403);
+  assert.deepEqual([media.usedBytes, media.receiving, media.list().length], [0, 0, 0]);
+  assert.ok(http.listening);
+});
+
 /** 長さを知らせずに少しずつ送る */
-function stream(http, base) {
-  const req = request(`${base}/media`, { method: "POST", headers: { origin: base } });
+function stream(base, { code, token }) {
+  const headers = { origin: base, "x-room-code": code, "x-host-token": token };
+  const req = request(`${base}/media`, { method: "POST", headers });
   req.on("error", () => {});
   return req;
 }
 
 test("長さを隠した送信も、受信中に上限で打ち切る", async (t) => {
-  const { media, http, base } = await start(t, { maxBytes: 1000 });
-  const req = stream(http, base);
+  const { media, base, createRoom } = await start(t, { limits: { maxBytes: 1000 } });
+  const req = stream(base, await createRoom());
   const response = new Promise((resolve) => req.on("response", resolve));
   const closed = new Promise((resolve) => req.on("close", resolve));
   req.write(PNG);
@@ -131,8 +128,8 @@ test("長さを隠した送信も、受信中に上限で打ち切る", async (t
 });
 
 test("途中で切れた送信は、容量を戻す", async (t) => {
-  const { media, http, base } = await start(t);
-  const req = stream(http, base);
+  const { media, base, createRoom } = await start(t);
+  const req = stream(base, await createRoom());
   req.write(PNG);
   await sleep(50);
   assert.deepEqual([media.usedBytes, media.receiving], [100, 1]);
@@ -142,68 +139,62 @@ test("途中で切れた送信は、容量を戻す", async (t) => {
 });
 
 test("素材の情報は、参加者には一度も届かない", async (t) => {
-  const { upload, open } = await start(t);
-  const [admin, board, player] = [await open("registerAdmin"), await open("registerBoard"), await open()];
-  const { id } = await upload(MP3, { "x-file-name": "secret-title.mp3" });
+  const { upload, createRoom, enter } = await start(t);
+  const room = await createRoom();
+  const { host } = room;
+  const [board, player] = [await enter("projector", room.code), await enter("player", room.code)];
+  const { id } = await upload(room, MP3, { "x-file-name": "secret-title.mp3" });
   const shown = { questionText: "この曲は？", answerText: "A", format: "music", media: `upload:${id}` };
-  assert.equal((await admin.ask("updateQuestion", shown)).success, true);
+  assert.equal((await host.act("updateQuestion", shown)).ok, true);
 
-  // 音を出すボード画面がなければ始められない
-  assert.equal((await admin.ask("playMedia", {})).success, false);
-  await board.ask("registerBoard", { sound: true });
-  await board.ask("mediaStatus", { seq: board.states.at(-1).media.seq, status: "ready", duration: 60 });
-  assert.equal((await admin.ask("playMedia", {})).success, true);
+  // 音を出す大画面がなければ始められない
+  assert.equal((await host.act("playMedia")).ok, false);
+  await board.act("enableSound");
+  await board.act("mediaStatus", { seq: board.last().media.seq, status: "ready", duration: 60 });
+  assert.equal((await host.act("playMedia")).ok, true);
   await sleep(50);
 
-  assert.equal(admin.states.at(-1).assets[0].name, "secret-title.mp3");
-  assert.deepEqual(admin.states.at(-1).boards.map((b) => [b.sound, b.status]), [[true, "ready"]]);
-  assert.equal(board.states.at(-1).media.ref, `upload:${id}`);
+  assert.equal(host.last().assets[0].name, "secret-title.mp3");
+  assert.deepEqual(host.last().boards.map((b) => [b.sound, b.status]), [[true, "ready"]]);
+  assert.equal(board.last().media.ref, `upload:${id}`);
   assert.ok(!JSON.stringify(board.states).includes("secret-title"));
   const seen = JSON.stringify(player.states);
-  for (const secret of [id, "secret-title", board.id]) assert.ok(!seen.includes(secret));
-  assert.equal(player.states.at(-1).format, "music");
+  for (const secret of [id, "secret-title", board.id, "boards"]) assert.ok(!seen.includes(secret));
+  assert.equal(player.last().format, "music");
 
   // 出題中の素材は消せない。クリアすれば消せて、その後の出題は断る
-  assert.equal((await admin.ask("deleteAsset", { id })).success, false);
-  await admin.ask("updateQuestion", { questionText: "", answerText: "", showAnswer: false });
-  assert.equal((await admin.ask("deleteAsset", { id })).success, true);
-  assert.match((await admin.ask("updateQuestion", shown)).message, /もう一度アップロード/);
+  assert.equal((await host.act("deleteAsset", { id })).ok, false);
+  await host.act("updateQuestion", { questionText: "", answerText: "", showAnswer: false });
+  assert.equal((await host.act("deleteAsset", { id })).ok, true);
+  assert.match((await host.act("updateQuestion", shown)).message, /もう一度アップロード/);
 });
 
 test("音を出すのは最後に有効にした1画面だけで、閉じたら他の画面に移る", async (t) => {
-  const { open } = await start(t);
-  const [a, b] = [await open("registerBoard"), await open("registerBoard")];
-  await a.ask("registerBoard", { sound: true });
-  await b.ask("registerBoard", { sound: true });
+  const { createRoom, enter } = await start(t);
+  const { code } = await createRoom();
+  const [a, b] = [await enter("projector", code), await enter("projector", code)];
+  assert.equal(a.last().sound, null);
+  await a.act("enableSound");
+  await b.act("enableSound");
   await sleep(50);
-  assert.equal(a.states.at(-1).soundBoard, b.id);
+  assert.deepEqual([a.last().sound, b.last().sound], ["other", "self"]);
   b.close();
   await sleep(50);
-  assert.equal(a.states.at(-1).soundBoard, a.id);
+  assert.equal(a.last().sound, "self");
 });
 
 test("隠し絵はサーバーの時計で進み、無関係な操作では間隔が変わらない", async (t) => {
-  const { open } = await start(t);
-  const admin = await open("registerAdmin");
-  await admin.ask("updateQuestion", { questionText: "Q", format: "hidden", media: "https://example.com/a.png" });
-  await admin.ask("setRevealSeconds", { seconds: 1 });
-  await admin.ask("playMedia", {});
+  const { createRoom } = await start(t);
+  const { host } = await createRoom();
+  await host.act("updateQuestion", { questionText: "Q", format: "hidden", media: "https://example.com/a.png" });
+  await host.act("setRevealSeconds", { seconds: 1 });
+  await host.act("playMedia");
   for (let i = 0; i < 8; i++) {
     await sleep(150);
-    await admin.ask("resetBuzzer", {});
+    await host.act("resetBuzzer");
   }
-  assert.equal(admin.states.at(-1).media.opened.length, 1);
-  await admin.ask("updateQuestion", { questionText: "", answerText: "", showAnswer: false });
+  assert.equal(host.last().media.opened.length, 1);
+  await host.act("updateQuestion", { questionText: "", answerText: "", showAnswer: false });
   await sleep(1100);
-  assert.equal(admin.states.at(-1).media, null);
-});
-
-test("素材まわりのイベントも、不正な引数で落ちない", async (t) => {
-  const { open } = await start(t);
-  const c = await open();
-  for (const event of ["registerBoard", "mediaStatus", "playMedia", "pauseMedia", "seekMedia", "revealAll", "setRevealSeconds", "deleteAsset"]) {
-    c.emit(event);
-    for (const bad of [null, 1, "x", [], {}, { id: {}, seq: {}, status: {}, duration: "x" }]) c.emit(event, bad);
-  }
-  assert.equal((await c.ask("registerAdmin", {})).success, true);
+  assert.equal(host.last().media, null);
 });

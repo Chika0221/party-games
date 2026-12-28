@@ -1,9 +1,10 @@
 // 50人が参加して1ラウンド回し、人間側の全員が「いいね」を連打したときの応答時間を測る。
 // 使い方: npm run load -- [URL]（省略すると http://localhost:3000）
 
-import { io, type Socket } from 'socket.io-client'
+import type { Socket } from 'socket.io-client'
 import type { LikeTotal, RoomState } from '../shared/protocol.ts'
 import { LIKE_SEND_INTERVAL_MS, MAX_LIKES, MAX_PARTICIPANTS } from '../shared/rules.ts'
+import { connectTo } from './target.ts'
 
 const url = process.argv[2] ?? 'http://localhost:3000'
 /** 1秒に8回ほど押す */
@@ -19,7 +20,7 @@ class Client {
   textAt = 0
 
   constructor() {
-    this.socket = io(url, { transports: ['websocket'], forceNew: true, reconnection: false })
+    this.socket = connectTo(url, { reconnection: false })
     this.socket.on('room:state', (room: RoomState) => {
       this.room = room
       if (this.textAt === 0 && room.presenting?.text !== undefined) this.textAt = performance.now()

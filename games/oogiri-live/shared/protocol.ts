@@ -73,7 +73,7 @@ export interface RoomState {
   /** 名前の一覧は、待機中の大画面にだけ送る */
   participants?: { id: string; name: string }[]
   round?: {
-    /** ルームの中で重ならない番号 */
+    /** 部屋の中で重ならない番号 */
     id: number
     /** 今のゲームで何ラウンド目か */
     number: number
@@ -159,6 +159,8 @@ export interface LikeTotal {
 
 export interface ClientToServerEvents {
   'room:create': (request: object, ack: Ack<{ code: string; token: string }>) => void
+  /** 名前を聞く前に、部屋があるかを確かめる。なければ room_not_found */
+  'room:check': (request: { code: string }, ack: Ack) => void
   /** 参加者には復帰用のトークンを返す */
   'room:join': (request: JoinRequest, ack: Ack<{ token?: string }>) => void
   'question:post': (request: { text: string }, ack: Ack) => void

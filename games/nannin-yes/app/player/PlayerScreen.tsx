@@ -1,18 +1,17 @@
-"use client";
-
 import { useState } from "react";
+import type { Reply } from "party-kit/client";
 import { Check, Logo, Maru } from "@/app/components/Marks";
 import { PLACES } from "@/app/components/places";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
-import { useRoom } from "@/app/lib/useRoom";
+import { useRoom } from "@/app/lib/party";
 import { GENERATIONS, MAX_PLAYERS_PER_DEVICE, NAME_MAX } from "@/shared/constants.mjs";
-import type { Me, PlayerView, Reply } from "@/shared/types";
+import type { Me, PlayerView } from "@/shared/types";
 import { AnswerForm } from "./AnswerForm";
 
-type Call = (event: string, payload: object) => Promise<Reply>;
+type Act = (type: string, payload: object) => Promise<Reply>;
 
 export function PlayerScreen({ code }: { code: string }) {
-  const { status, online, view, call } = useRoom("player", code);
+  const { status, online, view, act } = useRoom("player", code);
   const [adding, setAdding] = useState(false);
   if (!code || status !== "ready" || !view) return <RoomGate path="/player" code={code} status={status} />;
 
@@ -21,10 +20,10 @@ export function PlayerScreen({ code }: { code: string }) {
     <main className="phone" data-phase={view.phase}>
       <OfflineBar online={online} />
       {first || adding ? (
-        <JoinForm first={first} call={call} onClose={() => setAdding(false)} />
+        <JoinForm first={first} act={act} onClose={() => setAdding(false)} />
       ) : view.phase === "answering" ? (
         // 問題が変わったら、途中の入力をすべて捨てる。
-        <Answering key={view.round!.id} view={view} call={call} onAdd={() => setAdding(true)} />
+        <Answering key={view.round!.id} view={view} act={act} onAdd={() => setAdding(true)} />
       ) : (
         <Waiting view={view} onAdd={() => setAdding(true)} />
       )}
@@ -32,7 +31,7 @@ export function PlayerScreen({ code }: { code: string }) {
   );
 }
 
-function JoinForm({ first, call, onClose }: { first: boolean; call: Call; onClose: () => void }) {
+function JoinForm({ first, act, onClose }: { first: boolean; act: Act; onClose: () => void }) {
   const [name, setName] = useState("");
   const [generation, setGeneration] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +40,7 @@ function JoinForm({ first, call, onClose }: { first: boolean; call: Call; onClos
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const reply = await call("join", { name, generation });
+    const reply = await act("join", { name, generation });
     setBusy(false);
     if (reply.ok) onClose();
     else setError(reply.message);
@@ -119,7 +118,7 @@ function RoundHead({ view }: { view: PlayerView }) {
   );
 }
 
-function Answering({ view, call, onAdd }: { view: PlayerView; call: Call; onAdd: () => void }) {
+function Answering({ view, act, onAdd }: { view: PlayerView; act: Act; onAdd: () => void }) {
   /** 今この端末を持っている人。共有の端末では、本人が押すまで null。 */
   const [holderId, setHolderId] = useState<string | null>(null);
   /** 回答を変えたい人。 */
@@ -182,7 +181,7 @@ function Answering({ view, call, onAdd }: { view: PlayerView; call: Call; onAdd:
       max={view.playerCount}
       onCancel={changingId ? () => { setChangingId(null); setHolderId(null); } : null}
       onSubmit={async (yes, guess) => {
-        const reply = await call("answer", { playerId: next.id, roundId: view.round!.id, yes, guess });
+        const reply = await act("answer", { playerId: next.id, roundId: view.round!.id, yes, guess });
         if (reply.ok) {
           setChangingId(null);
           setHolderId(null);

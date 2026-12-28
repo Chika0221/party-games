@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { Check } from "@/app/components/Marks";
 import { MAX_PLAYERS, NAME_MAX } from "@/shared/constants.mjs";

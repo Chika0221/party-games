@@ -4,7 +4,6 @@ import { Game } from "../server/game.mjs";
 import { COVER_COUNT, checkMediaRef } from "../shared/media.mjs";
 import { parseQuestions } from "../shared/questions.mjs";
 
-const token = (n) => String(n).padStart(32, "0");
 const ok = (result) => assert.equal(result.success, true, result.message);
 const ng = (result) => assert.equal(result.success, false);
 const URL_A = "https://example.com/a";
@@ -13,23 +12,25 @@ const IMAGE_ID = "a".repeat(32);
 function start(format, players = 2) {
   const clock = { now: 0 };
   const game = new Game({ now: () => clock.now, assetKind: (id) => (id === IMAGE_ID ? "image" : null) });
-  for (let i = 1; i <= players; i++) ok(game.join(`s${i}`, { name: `P${i}`, token: token(i) }, 0));
+  for (let i = 1; i <= players; i++) ok(game.join(`s${i}`, { name: `P${i}` }));
   ok(game.updateQuestion({ questionText: "Q", answerText: "A", showAnswer: false, format, media: URL_A }));
   return { game, clock, stage: game.stage };
 }
 
 test("隠し絵は、早押しで止まり、不正解で続きから、正解で全部開く", () => {
-  const { game, stage } = start("hidden");
-  assert.equal(stage.tickDelay(), null);
+  const { game, clock, stage } = start("hidden");
+  assert.equal(stage.tickAt, null);
   ok(game.playMedia());
-  assert.equal(stage.tickDelay(), 3000);
+  assert.equal(stage.tickAt, 3000);
+  clock.now = 3000;
   stage.tick();
+  assert.equal(stage.tickAt, 6000);
   stage.tick();
   const opened = stage.view().opened;
   assert.equal(new Set(opened).size, 2);
 
   ok(game.buzz("s1"));
-  assert.equal(stage.tickDelay(), null);
+  assert.equal(stage.tickAt, null);
   stage.tick();
   ng(game.playMedia());
   assert.deepEqual(stage.view().opened, opened);
@@ -65,7 +66,7 @@ test("止まっていた時や、押せる人がいない時は、不正解で�
   assert.equal(idle.stage.running, false);
 
   const alone = start("video", 2);
-  alone.game.disconnect("s2", 0);
+  alone.game.setConnected("s2", false);
   ok(alone.game.playMedia());
   ok(alone.game.buzz("s1"));
   ok(alone.game.judgeWrong());
@@ -87,7 +88,7 @@ test("映像と音楽は、止めた位置から再開し、頭出しと最後�
 
     stage.setDuration(8);
     stage.setDuration(1);
-    assert.equal(stage.tickDelay(), 3000);
+    assert.equal(stage.tickAt, clock.now + 3000);
     ok(game.seekMedia({ delta: -100 }));
     assert.equal(stage.position(), 0);
     clock.now = 18_000;
@@ -107,12 +108,12 @@ test("問題の切り替え・クリア・次の問題で必ず止まる", () =>
     const { game, stage } = start("video");
     ok(game.playMedia());
     ok(stop(game));
-    assert.equal(stage.tickDelay(), null);
+    assert.equal(stage.tickAt, null);
     assert.equal(stage.running, false);
   }
   const { game } = start("video");
   ok(game.updateQuestion({ questionText: "" }));
-  assert.deepEqual([game.view("board").media, game.view("board").format], [null, "text"]);
+  assert.deepEqual([game.view("projector").media, game.view("projector").format], [null, "text"]);
 });
 
 test("問題文が同じでも、素材が違えば休みが解ける。同じ素材なら進み具合を保つ", () => {
@@ -130,15 +131,15 @@ test("問題文が同じでも、素材が違えば休みが解ける。同じ�
 
 test("素材は参加者に送らず、形式だけを送る", () => {
   const { game } = start("music");
-  assert.ok(!JSON.stringify(game.view("viewer")).includes("example.com"));
-  assert.equal(game.view("viewer").format, "music");
-  assert.equal(game.view("board").media.ref, URL_A);
-  assert.equal(game.view("board").answerText, "");
+  assert.ok(!JSON.stringify(game.view("player")).includes("example.com"));
+  assert.equal(game.view("player").format, "music");
+  assert.equal(game.view("projector").media.ref, URL_A);
+  assert.equal(game.view("projector").answerText, "");
 });
 
 test("使えない形式・素材・操作は断り、状態を変えない", () => {
   const { game } = start("image");
-  const before = JSON.stringify(game.view("admin"));
+  const before = JSON.stringify(game.view("host"));
   for (const payload of [
     { format: "toString" }, { format: 1 }, { format: "video", media: `upload:${IMAGE_ID}` },
     { media: `upload:${"b".repeat(32)}` }, { media: 1 }, { media: "" }, { media: "javascript:alert(1)" },
@@ -149,7 +150,7 @@ test("使えない形式・素材・操作は断り、状態を変えない", ()
   for (const payload of [null, {}, { seconds: 0 }, { seconds: "3" }]) ng(game.setRevealSeconds(payload));
   ng(game.playMedia());
   ng(game.revealAll());
-  assert.equal(JSON.stringify(game.view("admin")), before);
+  assert.equal(JSON.stringify(game.view("host")), before);
   ok(game.updateQuestion({ media: `upload:${IMAGE_ID}` }));
 });
 
@@ -182,4 +183,34 @@ test("問題リストは従来の形式も新しい形式も読める", () => {
     { question: "絵", answer: "猫", type: "hidden", media: URL_A },
     { question: "曲", answer: "B", type: "music", media: `upload:${IMAGE_ID}` },
   ]);
+});
+
+test("保存した状態から、隠し絵と映像の続きに戻る", () => {
+  const hidden = start("hidden");
+  ok(hidden.game.playMedia());
+  hidden.stage.tick();
+  const back = new Game({ now: () => 0 });
+  back.restore(JSON.parse(JSON.stringify(hidden.game.save())));
+  assert.deepEqual(back.stage.view(), hidden.stage.view());
+  assert.equal(back.stage.tickAt, 3000);
+  back.stage.tick();
+  assert.equal(back.stage.view().opened.length, 2);
+
+  const video = start("video");
+  ok(video.game.playMedia());
+  video.stage.setDuration(60);
+  const later = new Game({ now: () => 5000 });
+  later.restore(JSON.parse(JSON.stringify(video.game.save())));
+  assert.deepEqual([later.stage.position(), later.stage.tickAt], [5, 60_000]);
+});
+
+test("出題中の素材がサーバーから消えても、解答の表示と次の問題へ進める", () => {
+  let kind = "image";
+  const game = new Game({ now: () => 0, assetKind: () => kind });
+  const media = `upload:${IMAGE_ID}`;
+  ok(game.updateQuestion({ questionText: "Q", answerText: "A", format: "hidden", media }));
+  kind = null;
+  ok(game.updateQuestion({ showAnswer: true }));
+  ok(game.updateQuestion({ questionText: "", answerText: "", showAnswer: false }));
+  ng(game.updateQuestion({ questionText: "Q", format: "hidden", media }));
 });

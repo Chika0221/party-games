@@ -1,11 +1,3 @@
-<!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
-
-`node_modules/next` がこのフォルダにないときは、リポジトリの根元の `node_modules/next` を見る。版は `npm ls next` で確かめる。
-
 基本的に日本語で回答してください。
 
 ## 先に読むもの

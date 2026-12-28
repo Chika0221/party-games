@@ -1,11 +1,8 @@
-"use client";
-
-import { useRouter } from "next/navigation";
+import { navigate } from "party-kit/client";
 import { useState } from "react";
 import { createRoom } from "./lib/party";
 
 export function CreateRoom() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -14,7 +11,7 @@ export function CreateRoom() {
     setError("");
     const reply = await createRoom();
     if (reply.ok) {
-      router.push(`/admin?room=${reply.room}`);
+      navigate(`/admin?room=${reply.room}`);
     } else {
       setError(reply.message);
       setBusy(false);

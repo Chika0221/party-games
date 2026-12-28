@@ -7,7 +7,7 @@ import type { ShowClock } from '../../lib/connection.ts'
 import { authorText } from '../../lib/text.ts'
 import { fitText, units } from './fitText.ts'
 import { RevealShow } from './RevealShow.tsx'
-import { Likes, stageClass } from './stage.tsx'
+import { JoinCode, Likes, stageClass } from './stage.tsx'
 
 export function ResultStage({ room, show }: { room: RoomState; show: ShowClock }) {
   const entries = (room.result ?? []).map((a) => ({
@@ -35,8 +35,11 @@ function ResultSummary({ room }: { room: RoomState }) {
         <h1 className="shrink-0 font-bold" style={{ fontSize: units(3) }}>
           第{room.round?.number}ラウンド 結果
         </h1>
-        <p className="line-clamp-1 min-w-0 wrap-anywhere" style={{ fontSize: units(1.7) }}>
+        <p className="line-clamp-1 min-w-0 flex-1 wrap-anywhere" style={{ fontSize: units(1.7) }}>
           {room.round?.question}
+        </p>
+        <p style={{ fontSize: units(1.7) }}>
+          <JoinCode code={room.code} />
         </p>
       </header>
       <div className="flex min-h-0 flex-1 gap-[calc(var(--u)*2)]">
@@ -126,9 +129,14 @@ function FinalSummary({ room }: { room: RoomState }) {
   const size = Math.min(5, 40 / Math.max(1, ranking.length) / 1.5)
   return (
     <main className={stageClass}>
-      <h1 className="font-bold" style={{ fontSize: units(5), lineHeight: 1.2 }}>
-        総合結果
-      </h1>
+      <header className="flex items-baseline justify-between">
+        <h1 className="font-bold" style={{ fontSize: units(5), lineHeight: 1.2 }}>
+          総合結果
+        </h1>
+        <p style={{ fontSize: units(1.7) }}>
+          <JoinCode code={room.code} />
+        </p>
+      </header>
       {ranking.length === 0 ? (
         <p className="font-bold" style={{ fontSize: units(4) }}>
           得点した人はいませんでした

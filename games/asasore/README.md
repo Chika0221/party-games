@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 朝からそれ正解
 
-## Getting Started
+お題に全員が自分の答えを書き、伏せて、順番にオープンするゲームです。正解は司会者が決めます。2〜60人で遊べます。
 
-First, run the development server:
+## 遊び方
+
+1. 司会者がトップで「部屋を作る」を押し、「大画面を開く」で開いた画面を映す
+2. 参加者は大画面のQRコードか、4文字の部屋コードから入り、名前を登録する
+3. 司会者がお題を設定する
+4. 参加者は答えを入力し、スマホを伏せるか「SUBMIT」を押す。大画面には伏せたカードが出る
+5. 参加者が「OPEN」を押すか、司会者が「ALL OPEN」を押すと、答えが大画面に出る
+6. 司会者がオープンした答えから正解を選ぶと、大画面に大きく出る
+
+司会は、部屋を作った端末とブラウザでしかできません。参加者は、画面を閉じたり通信が切れたりしても、同じ端末なら自動で戻ります。
+
+## 動かす
+
+リポジトリの根元で `npm install` をしてから使います。
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev -w asasore     # 開発用。http://localhost:3000
+npm run build -w asasore && npm start -w asasore   # 会場で使うとき
+npm run lint -w asasore
+npm run typecheck -w asasore
+npm test -w asasore
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- 部屋は `data/` に保存し、サーバーを起動し直しても続きから遊べます。保存先は環境変数 `DATA_DIR` で変えられます
+- 伏せる動きの検知とスリープ防止には https が必要です（[証明書の作り方](../../README.md#会場で動かす)）。使えないときも、ボタンだけで遊べます
+- 書体は `@fontsource` のものをビルドに含めます。インターネットにつながらない会場でも同じ見た目になります
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 作り
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+React + Vite と `party-kit` で動きます。
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| 場所 | 内容 |
+| --- | --- |
+| `server/game.mjs` | ゲームの決まりと、役割ごとに送る内容 |
+| `shared/` | 上限と、画面へ届く内容の型 |
+| `app/admin`、`app/player`、`app/projector` | 司会者、参加者、大画面 |
+| `docs/specification.md` | 仕様 |

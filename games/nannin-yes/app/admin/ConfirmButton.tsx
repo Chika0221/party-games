@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 
 /** 元に戻せない操作用。1回目で確認に変わり、2回目で実行する。 */

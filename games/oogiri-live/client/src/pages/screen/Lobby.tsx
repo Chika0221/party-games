@@ -2,9 +2,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import type { RoomState } from '../../../../shared/protocol.ts'
 import { MIN_PLAYERS } from '../../../../shared/rules.ts'
 import { DISCLAIMER } from '../../components/chat.tsx'
-
-const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-export const joinUrl = (code: string) => `${location.origin}${import.meta.env.BASE_URL}room/${code}`
+import { isLocalhost, joinUrl } from '../../lib/joinUrl.ts'
 
 export function Lobby({ room }: { room: RoomState }) {
   return (
@@ -15,11 +13,13 @@ export function Lobby({ room }: { room: RoomState }) {
           value={joinUrl(room.code)}
           title="参加ページの QR コード"
           marginSize={4}
-          className="h-auto w-full max-w-[min(100%,52vh)]"
+          // 注意書きが出ても、縦にはみ出さない大きさにする
+          className={`h-auto w-full ${isLocalhost ? 'max-w-[min(100%,40vh)]' : 'max-w-[min(100%,46vh)]'}`}
         />
         <div>
-          <p className="text-[clamp(1rem,1.6vw,2.5rem)]">ルームコード</p>
+          <p className="text-[clamp(1rem,1.6vw,2.5rem)]">部屋コード</p>
           <p className="font-mono text-[clamp(2.5rem,6vw,9rem)] leading-tight font-bold tracking-wider">{room.code}</p>
+          <p className="text-[clamp(0.9rem,1.2vw,2rem)]">{location.host + import.meta.env.BASE_URL.replace(/\/$/, '')}</p>
         </div>
         {isLocalhost && (
           <p className="rounded-lg bg-human px-4 py-2">

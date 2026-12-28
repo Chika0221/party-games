@@ -1,11 +1,8 @@
-"use client";
-
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CODE_LENGTH, TEAMS, normalizeCode } from "@/shared/constants.mjs";
+import { Link, navigate, type RoomStatus } from "party-kit/client";
+import { CODE_LENGTH, normalizeCode } from "party-kit/shared";
+import { TEAMS } from "@/shared/constants.mjs";
 import type { PublicView, TeamResult } from "@/shared/types";
-import type { RoomStatus } from "@/app/lib/useRoom";
 
 export const teamName = (team: number) => `${TEAMS[team].mark} ${TEAMS[team].name}チーム`;
 
@@ -51,7 +48,6 @@ export function Board({ view, picked, onPick, disabled }: {
 }
 
 export function CodeForm({ path, label }: { path: string; label: string }) {
-  const router = useRouter();
   const [value, setValue] = useState("");
   const code = normalizeCode(value);
   return (
@@ -59,11 +55,11 @@ export function CodeForm({ path, label }: { path: string; label: string }) {
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (code.length === CODE_LENGTH) router.push(`${path}?room=${encodeURIComponent(code)}`);
+        if (code.length === CODE_LENGTH) navigate(`${path}?room=${encodeURIComponent(code)}`);
       }}
     >
       <label className="font-bold">
-        部屋コード（4文字）
+        部屋コード（{CODE_LENGTH}文字）
         <input className="field uppercase" value={value} maxLength={8} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
       </label>
       <button className="btn btn-main" disabled={code.length !== CODE_LENGTH}>{label}</button>

@@ -4,7 +4,7 @@ export type TeamResult = { team: number; answered: number; panel: number | null;
 export type Score = { team: number; panels: number; rank: number };
 export type Player = { id: string; name: string; team: number };
 export type PublicView = {
-  code: string; phase: Phase; teamCount: number; totalRounds: number;
+  phase: Phase; teamCount: number; totalRounds: number;
   words: string[]; owners: (number | null)[]; scores: Score[]; playerCount: number;
   round: null | {
     id: number; number: number; topic: string; answeredCount: number;
@@ -16,4 +16,3 @@ export type Views = {
   projector: PublicView & { players: Player[] };
   player: PublicView & { me: null | { name: string; team: number; pick: number | null } };
 };
-export type Reply<T = object> = ({ ok: true } & T) | { ok: false; code: string; message: string };

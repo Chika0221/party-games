@@ -4,6 +4,8 @@ import type { AttackPhase, BuzzedPlayer, Format } from "../../shared/types";
 import { TEAM_CLASSES } from "../lib/colors";
 
 interface HeaderProps {
+  code: string;
+  online: boolean;
   buzzed: BuzzedPlayer | null;
   attackPhase: AttackPhase;
   format: Format;
@@ -12,11 +14,16 @@ interface HeaderProps {
   enableSound: () => void;
 }
 
-export function Header({ buzzed, attackPhase, format, soundButton, enableSound }: HeaderProps) {
+export function Header({ code, online, buzzed, attackPhase, format, soundButton, enableSound }: HeaderProps) {
   return (
     <div className="stage-header">
-      <h1 className="stage-title">ATTACK 25</h1>
-      {buzzed ? (
+      <div>
+        <h1 className="stage-title">ATTACK 25</h1>
+        <p className="stage-room">部屋 {code}</p>
+      </div>
+      {!online ? (
+        <div className="stage-status is-idle" role="status">通信が切れました。再接続しています...</div>
+      ) : buzzed ? (
         <div className={`stage-status ${TEAM_CLASSES[buzzed.color]}`}>
           {buzzed.name} {buzzed.correct ? "正解！" : "が解答中！"}
         </div>

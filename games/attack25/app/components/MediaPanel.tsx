@@ -1,6 +1,7 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
-import { COVER_COUNT, mediaSrc } from "../../shared/media.mjs";
+import { COVER_COUNT } from "../../shared/media.mjs";
 import type { Format, MediaState, MediaStatus } from "../../shared/types";
+import { mediaSrc } from "../lib/mediaSrc";
 
 /** 停止・再開でこれ以上ずれていたら、サーバーの位置に合わせる（秒） */
 const DRIFT_SECONDS = 1;
@@ -67,7 +68,6 @@ function HiddenPicture({ media, onLoad, onFail }: PictureProps) {
 
 function Picture({ media, onLoad, onFail }: PictureProps) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- 任意のURLを、サーバーを通さずに読み込むため
     <img src={mediaSrc(media.ref)} alt="" referrerPolicy="no-referrer" onLoad={(e) => onLoad(e.currentTarget)} onError={onFail} />
   );
 }

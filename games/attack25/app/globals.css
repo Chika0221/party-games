@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* 番号と枚数の数字だけに使う。出どころは app/assets/fonts/CREDITS.md */
+@font-face {
+  font-family: "Abril Fatface";
+  src: url("./assets/fonts/AbrilFatface-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -8,9 +15,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-number: var(--font-abril-fatface), Georgia, serif;
+  --font-sans: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", Meiryo, Arial, sans-serif;
+  --font-number: "Abril Fatface", Georgia, serif;
 }
 
 @theme {
@@ -33,8 +39,10 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", Meiryo, Arial, sans-serif;
+  font-family: var(--font-sans);
 }
+
+button:enabled { cursor: pointer; }
 
 :focus-visible {
   outline: 3px solid #ffb300;
@@ -56,6 +64,41 @@ body {
     linear-gradient(-62deg, transparent 13%, #ffb8dc2e 13.4%, #b9dcff40 14.6%, #ffb8dc2e 15.8%, transparent 16.2%),
     linear-gradient(-118deg, transparent 13%, #ffb8dc2e 13.4%, #b9dcff40 14.6%, #ffb8dc2e 15.8%, transparent 16.2%),
     radial-gradient(ellipse at 50% 35%, #a5131f, #6a0a13 55%, #2f0409);
+}
+
+/* 入口と参加の画面で使う、白い枠 */
+@layer components {
+  .card {
+    width: 100%;
+    max-width: 28rem;
+    padding: 2rem;
+    background: #fffaf0;
+    color: #1c1917;
+    border-block: 4px solid var(--color-gold);
+    box-shadow: 0 25px 50px -12px #0008;
+  }
+  .card-field {
+    width: 100%;
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border: 2px solid #a8a29e;
+    border-radius: 0.75rem;
+    background: #fff;
+    font-size: 1.25rem;
+  }
+  .card-field:focus { border-color: var(--color-crimson); }
+  .card-button {
+    width: 100%;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background: var(--color-crimson);
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 700;
+    transition: background-color 0.15s;
+  }
+  .card-button:hover:enabled { background: var(--color-team-red); }
+  .card-button:disabled { opacity: 0.5; }
 }
 
 /* 角を落とした解答者席 */

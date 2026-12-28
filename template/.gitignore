@@ -1,7 +1,8 @@
 /node_modules
-/.next/
+/dist/
+/dist-hub/
+/data/
 /coverage
-next-env.d.ts
 *.tsbuildinfo
 .env*
 *.pem

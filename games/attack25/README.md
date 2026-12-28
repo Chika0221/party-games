@@ -639,7 +639,7 @@ Render のダッシュボードから **Manual Deploy → Deploy latest commit**
 | 項目 | バージョン |
 | --- | --- |
 | Node.js | 20 以上（開発環境は v24 で確認） |
-| Next.js | 16.2.9 (App Router) |
+| Next.js | 16.5.3 (App Router) |
 | React | 19.2.4 |
 | Socket.IO | 4.8.3（サーバ／クライアント） |
 | Tailwind CSS | v4 |

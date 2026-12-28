@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Vote } from "lucide-react";
-import { ERROR_MESSAGES, useRoomSocket } from "@/lib/game";
+import { ERROR_MESSAGES, isCandidate, useRoomSocket } from "@/lib/game";
+import { AnswerContent } from "@/components/AnswerContent";
 import { FullScreenMessage, QuestionCard, ResultList, VoteList } from "@/components/VotePanels";
 
 function VoterContent() {
@@ -35,7 +36,7 @@ function VoterContent() {
 
   const phase = gameState.phase;
   const hasVoted = Boolean(gameState.you.vote);
-  const opened = gameState.players.filter((p) => p.status === "opened" && p.answer);
+  const opened = gameState.players.filter(isCandidate);
   const answeredCount = gameState.players.filter((p) => p.status !== "thinking").length;
   const statusLabel =
     phase === "voting" ? (hasVoted ? "VOTED" : "VOTING") : phase === "result" ? "RESULT" : "WAITING";
@@ -79,7 +80,14 @@ function VoterContent() {
               <span className="font-anton text-sm bg-on-background text-white px-2 py-1 rounded-sm shrink-0">
                 No.{player.player_number}
               </span>
-              <span className="font-sans font-bold text-xl break-words flex-1">{player.answer}</span>
+              <div className="flex-1 min-w-0">
+                <AnswerContent
+                  answer={player.answer}
+                  drawing={player.drawing}
+                  className="font-sans font-bold text-xl break-words"
+                  imageClassName="w-full aspect-[4/3]"
+                />
+              </div>
             </div>
           ))}
         </section>

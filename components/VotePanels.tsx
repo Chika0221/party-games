@@ -2,7 +2,8 @@
 
 import clsx from "clsx";
 import { CheckCircle2, Trophy } from "lucide-react";
-import type { PublicPlayer, RoomState } from "@/lib/game";
+import { isCandidate, type PublicPlayer, type RoomState } from "@/lib/game";
+import { AnswerContent } from "@/components/AnswerContent";
 
 export function FullScreenMessage({ children }: { children: React.ReactNode }) {
   return (
@@ -34,7 +35,7 @@ export function VoteList({
 }) {
   const myId = state.you?.id;
   const myVote = state.you?.vote ?? null;
-  const candidates = state.players.filter((p) => p.status === "opened" && p.answer);
+  const candidates = state.players.filter(isCandidate);
 
   return (
     <section className="flex flex-col gap-3 mt-4">
@@ -63,7 +64,14 @@ export function VoteList({
             <span className="font-anton text-sm bg-on-background text-white px-2 py-1 rounded-sm shrink-0">
               No.{player.player_number}
             </span>
-            <span className="font-sans font-bold text-xl break-words flex-1">{player.answer}</span>
+            <div className="flex-1 min-w-0">
+              <AnswerContent
+                answer={player.answer}
+                drawing={player.drawing}
+                className="font-sans font-bold text-xl break-words"
+                imageClassName="w-full aspect-[4/3] bg-white rounded-sm"
+              />
+            </div>
             {isMine && <span className="font-space-grotesk font-bold text-xs shrink-0">YOU</span>}
             {selected && <CheckCircle2 className="w-6 h-6 shrink-0" />}
           </button>
@@ -98,7 +106,12 @@ export function ResultList({ state }: { state: RoomState }) {
             <Trophy className="w-6 h-6 text-on-primary-container" />
             <span className="font-anton text-lg text-on-primary-container">{player.votes} VOTES</span>
           </div>
-          <span className="font-sans font-bold text-3xl break-words text-on-primary-container">{player.answer}</span>
+          <AnswerContent
+            answer={player.answer}
+            drawing={player.drawing}
+            className="font-sans font-bold text-3xl break-words text-on-primary-container"
+            imageClassName="w-full aspect-[4/3]"
+          />
           <span className="font-sans font-bold text-right">
             No.{player.player_number} {player.name}
           </span>

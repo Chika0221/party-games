@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ERROR_MESSAGES, useRoomSocket, type PublicPlayer } from "@/lib/game";
 import { FullScreenMessage } from "@/components/VotePanels";
+import { AnswerContent } from "@/components/AnswerContent";
 
 const PHASE_LABELS = {
   answering: "回答中",
@@ -168,7 +169,8 @@ function AdminContent() {
                 {bestPlayers.length === 0 && <p className="text-2xl font-anton text-on-primary-container">投票なし</p>}
                 {bestPlayers.map((p) => (
                   <p key={p.id} className="text-2xl font-anton text-on-primary-container break-words">
-                    {p.answer} <span className="text-base font-sans">— No.{p.player_number} {p.name} ({p.votes}票)</span>
+                    <AnswerContent answer={p.answer} drawing={p.drawing} imageClassName="inline-block h-24 aspect-[4/3] align-middle" />{" "}
+                    <span className="text-base font-sans">— No.{p.player_number} {p.name} ({p.votes}票)</span>
                   </p>
                 ))}
               </div>
@@ -251,7 +253,9 @@ function AdminContent() {
                   <td className="p-3">
                     {player.status === 'opened' ? (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate flex-1 font-bold">{player.answer}</span>
+                        <div className="truncate flex-1 font-bold">
+                          <AnswerContent answer={player.answer} drawing={player.drawing} imageClassName="h-16 aspect-[4/3]" />
+                        </div>
                         {phase === "result" && <span className="text-xs font-bold whitespace-nowrap">{player.votes}票</span>}
                       </div>
                     ) : (

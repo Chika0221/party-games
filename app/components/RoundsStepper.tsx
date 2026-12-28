@@ -1,9 +1,11 @@
 import { ROUNDS_MAX, ROUNDS_MIN } from "@/shared/constants.mjs";
 
-export function RoundsStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+type Props = { value: number; min?: number; onChange: (value: number) => void };
+
+export function RoundsStepper({ value, min = ROUNDS_MIN, onChange }: Props) {
   return (
     <div className="stepper">
-      <button type="button" aria-label="1問減らす" disabled={value <= ROUNDS_MIN} onClick={() => onChange(value - 1)}>
+      <button type="button" aria-label="1問減らす" disabled={value <= min} onClick={() => onChange(value - 1)}>
         −
       </button>
       <output aria-live="polite">

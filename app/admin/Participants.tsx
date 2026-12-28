@@ -31,7 +31,7 @@ export function Participants({ view, act }: { view: HostView; act: Act }) {
                     {player.answered ? <><Check /> 回答済み</> : "未回答"}
                   </span>
                 )}
-                <span className="people-score">{player.score}点</span>
+                {player.score !== null && <span className="people-score">{player.score}点</span>}
                 <button className="people-edit" onClick={() => setEditingId(player.id)} aria-label={`${player.name}さんを編集`}>
                   編集
                 </button>

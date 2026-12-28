@@ -20,6 +20,19 @@ import {
 import { stripRuby } from "../shared/ruby.mjs";
 import { BUILTIN_TOPICS } from "./topics.mjs";
 
+export const PHASES = new Set([
+  "lobby",
+  "answering",
+  "closed",
+  "reveal_count",
+  "reveal_winners",
+  "reveal_generations",
+  "ranking",
+  "final_third",
+  "final_second",
+  "finished",
+]);
+
 export const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 
 /** 利用者に見せてよいエラー。 */
@@ -237,11 +250,28 @@ const NEXT_PHASE = {
   reveal_count: "reveal_winners",
   reveal_winners: "reveal_generations",
   reveal_generations: "ranking",
+  final_third: "final_second",
+  final_second: "finished",
 };
+
+/** 最終結果の途中の場面と、そこで発表する順位。 */
+const FINAL_RANKS = { final_third: 3, final_second: 2 };
+
+/** 最終結果の場面へ移る。同点などで該当者のいない順位は飛ばす。 */
+function goToFinal(room, first = "final_third") {
+  const ranks = new Set(rankPlayers(room.players).map(({ rank }) => rank));
+  let phase = first;
+  while (phase !== "finished" && !ranks.has(FINAL_RANKS[phase])) phase = NEXT_PHASE[phase];
+  room.round = null;
+  room.phase = phase;
+}
 
 function advance(room) {
   const next = NEXT_PHASE[room.phase];
   if (!next) fail("bad_phase", "今は次へ進めません");
+  // 最終問題のあとにランキングを出すと優勝者が先に分かるので、そのまま最終結果の発表に入る。
+  if (next === "ranking" && room.round.isFinal) return goToFinal(room);
+  if (room.phase in FINAL_RANKS) return goToFinal(room, next);
   if (next === "reveal_winners") {
     // 発表前に合計点から結果が分からないよう、ここで初めて加点する。
     for (const { id, points } of room.round.result.scores) {
@@ -279,8 +309,7 @@ const HOST_ACTIONS = {
   },
   finish(room) {
     if (room.phase !== "ranking") fail("bad_phase", "最終結果はランキングのあとに出せます");
-    room.round = null;
-    room.phase = "finished";
+    goToFinal(room);
   },
   replay(room) {
     if (room.phase !== "finished") fail("bad_phase", "今はやり直せません");
@@ -289,8 +318,14 @@ const HOST_ACTIONS = {
     room.phase = "lobby";
   },
   set_rounds(room, { totalRounds }) {
-    if (room.phase !== "lobby") fail("bad_phase", "問題数はロビーでだけ変更できます");
-    room.totalRounds = parseRounds(totalRounds);
+    if (room.phase !== "lobby" && room.phase !== "ranking") fail("bad_phase", "今は問題数を変更できません");
+    // 最終問題のあとに延ばすと、得点2倍の問題が2回になる。
+    if (room.phase === "ranking" && room.roundsCompleted >= room.totalRounds) {
+      fail("bad_phase", "最終問題のあとは問題数を変更できません");
+    }
+    const value = parseRounds(totalRounds);
+    if (value <= room.roundsCompleted) fail("bad_rounds", "終わった問題より少なくはできません");
+    room.totalRounds = value;
   },
   add_topic(room, { text }) {
     if (room.customTopics.length >= MAX_CUSTOM_TOPICS) fail("too_many_topics", "追加できるお題の上限です");
@@ -326,6 +361,20 @@ export function applyHostAction(room, action) {
 
 const COUNT_PHASES = new Set(["reveal_count", "reveal_winners", "reveal_generations", "ranking"]);
 const SCORE_PHASES = new Set(["reveal_winners", "reveal_generations", "ranking"]);
+
+/** 手元の端末に、本人の予想だけを見せる場面。 */
+const GUESS_PHASES = new Set(["closed", "reveal_count"]);
+
+/** 最終問題の加点から優勝の発表まで、合計点は誰にも送らない。順位が先に分かってしまう。 */
+const hidesScores = (room) =>
+  room.phase in FINAL_RANKS || Boolean(room.round?.isFinal && SCORE_PHASES.has(room.phase));
+
+/** 今の場面までに発表した順位だけ。 */
+function announcedRanking(room) {
+  if (room.phase === "ranking" || room.phase === "finished") return rankPlayers(room.players);
+  const from = FINAL_RANKS[room.phase];
+  return from ? rankPlayers(room.players).filter(({ rank }) => rank >= from && rank <= 3) : null;
+}
 
 const hasAnswered = (room, player) => room.round?.answers.has(player.id) ?? false;
 
@@ -365,7 +414,7 @@ function buildReveal(room) {
         result.generations?.map(({ generations, total, yes }) => ({ generations: [...generations], total, yes })) ??
         null,
     })),
-    ranking: room.phase === "ranking" || room.phase === "finished" ? rankPlayers(room.players) : null,
+    ranking: announcedRanking(room),
   };
 }
 
@@ -391,7 +440,7 @@ export function buildHostView(room, connectedTokens) {
     players: room.players.map((player) => ({
       id: player.id,
       name: player.name,
-      score: player.score,
+      score: hidesScores(room) ? null : player.score,
       answered: hasAnswered(room, player),
       connected: connectedTokens.has(player.deviceToken),
     })),
@@ -402,6 +451,15 @@ export function buildHostView(room, connectedTokens) {
       custom: id.startsWith("c"),
     })),
   };
+}
+
+/** 発表を待つ間の、本人の予想。当たり外れが分かるものは入れない。 */
+function buildOwnGuess(room, player) {
+  const result = room.round?.result;
+  if (!result || !GUESS_PHASES.has(room.phase)) return null;
+  const score = result.scores.find((item) => item.id === player.id);
+  if (score) return { status: "answered", guess: score.guess };
+  return { status: result.memberIds.has(player.id) ? "missed" : "late", guess: null };
 }
 
 function buildOwnResult(room, player) {
@@ -425,8 +483,9 @@ export function buildPlayerView(room, deviceToken) {
       .map((player) => ({
         id: player.id,
         name: player.name,
-        score: player.score,
+        score: hidesScores(room) ? null : player.score,
         answered: hasAnswered(room, player),
+        ownGuess: buildOwnGuess(room, player),
         result: buildOwnResult(room, player),
         rank: ranking.find((item) => item.id === player.id)?.rank ?? null,
       })),

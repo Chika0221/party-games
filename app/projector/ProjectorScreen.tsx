@@ -16,6 +16,7 @@ import { enableSound, play, useSoundReady } from "./sound";
 
 const NAMES_PER_PLACE = 6;
 const RANKING_ROWS = 10;
+const FINAL_NAMES = 8;
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
@@ -102,6 +103,10 @@ function Scene({ view }: { view: ProjectorView }) {
           <Rest count={view.ranking!.length - RANKING_ROWS} />
         </section>
       );
+    case "final_third":
+      return <FinalPlace key={view.phase} rank={3} ranking={view.ranking!} />;
+    case "final_second":
+      return <FinalPlace key={view.phase} rank={2} ranking={view.ranking!} />;
     case "finished":
       return <Finished ranking={view.ranking!} />;
   }
@@ -313,6 +318,32 @@ function Rest({ count }: { count: number }) {
     <p className="rank-rest">
       他{count}人の順位は、スマホで確認できます
     </p>
+  );
+}
+
+/** 最終結果の途中。3位と2位を1場面ずつ出す。 */
+function FinalPlace({ rank, ranking }: { rank: number; ranking: Ranked[] }) {
+  const rows = ranking.filter((row) => row.rank === rank);
+  const shown = rows.length > FINAL_NAMES ? FINAL_NAMES - 1 : rows.length;
+  return (
+    <section className="final-place">
+      <h1>{rank}位</h1>
+      {rows[0] ? (
+        <div className="final-body">
+          <ul data-size={rows.length > 4 ? "s" : rows.length > 2 ? "m" : "l"}>
+            {rows.slice(0, shown).map((row) => (
+              <li key={row.id}>{row.name}</li>
+            ))}
+            {rows.length > shown && <li>他{rows.length - shown}人</li>}
+          </ul>
+          <p className="champion-score">
+            <b>{rows[0].score}</b>点
+          </p>
+        </div>
+      ) : (
+        <p>該当者なし</p>
+      )}
+    </section>
   );
 }
 

@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import { MAX_PLAYERS } from "../shared/constants.mjs";
 import {
   GameError,
+  PHASES,
   ROOM_TTL_MS,
   addPlayer,
   applyHostAction,
@@ -145,14 +146,19 @@ describe("秘密の保護", () => {
       advance(room);
       inspect();
     }
+    room.players.forEach((player, index) => (player.score = index)); // 1〜3位がそろうようにする
     applyHostAction(room, { type: "finish" });
     inspect();
-    assert.equal(new Set(seen).size, 8);
+    while (room.phase !== "finished") {
+      advance(room);
+      inspect();
+    }
+    assert.deepEqual(new Set(seen), PHASES);
   });
 
   test("YES/NO を入れ替えても、締切までの送信内容はまったく同じ", () => {
     const run = (flip) => {
-      const answers = TWELVE.map(([g, yes, guess]) => (guess === undefined ? [g] : [g, flip ? !yes : yes, flip ? 1 : guess]));
+      const answers = TWELVE.map(([g, yes, guess]) => (guess === undefined ? [g] : [g, flip ? !yes : yes, guess]));
       const room = setup(answers);
       start(room);
       answerAll(room, answers);
@@ -161,6 +167,36 @@ describe("秘密の保護", () => {
       return [before, JSON.stringify(allViews(room))];
     };
     assert.deepEqual(run(false), run(true));
+  });
+
+  test("予想は締め切ってから、本人の端末にだけ送る", () => {
+    const run = (guess) => {
+      const answers = [["teen", true, guess], ["teen", false, 1], ["teen"]];
+      const room = setup(answers);
+      start(room);
+      answerAll(room, answers);
+      return room;
+    };
+    const [a, b] = [run(0), run(2)];
+    const own = (room, index) => buildPlayerView(room, `DEVICE-SECRET-${index}`).me[0].ownGuess;
+    assert.deepEqual(allViews(a), allViews(b), "回答中は誰にも送らない");
+    for (const room of [a, b]) {
+      close(room);
+      addPlayer(room, { id: "late", deviceToken: "DEVICE-SECRET-3", name: "おそい", generation: "teen" });
+    }
+    for (const phase of ["closed", "reveal_count"]) {
+      assert.equal(a.phase, phase);
+      assert.deepEqual(own(a, 0), { status: "answered", guess: 0 });
+      assert.deepEqual(own(b, 0), { status: "answered", guess: 2 });
+      assert.deepEqual(own(a, 2), { status: "missed", guess: null });
+      assert.deepEqual(own(a, 3), { status: "late", guess: null });
+      const others = (room) => allViews(room).filter((view) => view.me?.[0].id !== "p0");
+      assert.deepEqual(others(a), others(b), "ほかの受信者には違いが出ない");
+      const view = buildPlayerView(a, "DEVICE-SECRET-0");
+      assert.deepEqual([view.yesCount, view.me[0].result, view.me[0].score], [null, null, 0]);
+      for (const room of [a, b]) advance(room);
+    }
+    assert.equal(own(a, 0), null);
   });
 
   test("発表は段階どおりで、先の内容を送らない", () => {
@@ -231,11 +267,15 @@ describe("進行", () => {
       assert.equal(room.round.isFinal, topicId === "b2");
       answerAll(room, TWO);
       close(room);
-      while (room.phase !== "ranking") advance(room);
+      while (room.phase !== (topicId === "b1" ? "ranking" : "final_second")) {
+        assert.notEqual(room.round.isFinal && room.phase, "ranking");
+        advance(room);
+      }
     }
     assert.deepEqual(room.players.map((p) => p.score), [15, 9]);
     assert.throws(() => start(room, "b3"), hasCode("bad_phase"));
-    applyHostAction(room, { type: "finish" });
+    advance(room);
+    assert.equal(room.phase, "finished");
     applyHostAction(room, { type: "replay" });
     assert.equal(room.phase, "lobby");
     assert.deepEqual(room.players.map((p) => p.score), [0, 0]);
@@ -306,6 +346,96 @@ describe("進行", () => {
     advance(room);
     assert.equal(buildPlayerView(room, "T-b").me[0].result.status, "late");
   });
+});
+
+describe("最終結果", () => {
+  /** 得点を決めた部屋を、途中終了で最終結果へ進める。 */
+  function finish(scores) {
+    const room = setup(scores.map(() => ["teen"]));
+    room.players.forEach((player, index) => (player.score = scores[index]));
+    room.phase = "ranking";
+    applyHostAction(room, { type: "finish" });
+    return room;
+  }
+  const scenes = (scores) => {
+    const room = finish(scores);
+    const seen = [];
+    for (;;) {
+      seen.push([room.phase, buildProjectorView(room).ranking.map(({ rank }) => rank)]);
+      if (room.phase === "finished") return seen;
+      advance(room);
+    }
+  };
+
+  test("3位、2位、優勝の順に出し、該当者のいない順位は飛ばす", () => {
+    assert.deepEqual(scenes([9, 7, 5, 3]), [["final_third", [3]], ["final_second", [2, 3]], ["finished", [1, 2, 3, 4]]]);
+    assert.deepEqual(scenes([9, 7, 5, 5]), [["final_third", [3, 3]], ["final_second", [2, 3, 3]], ["finished", [1, 2, 3, 3]]]);
+    assert.deepEqual(scenes([9, 9, 5]), [["final_third", [3]], ["finished", [1, 1, 3]]]);
+    assert.deepEqual(scenes([9, 7, 7]), [["final_second", [2, 2]], ["finished", [1, 2, 2]]]);
+    assert.deepEqual(scenes([9, 9, 9]), [["finished", [1, 1, 1]]]);
+    assert.deepEqual(scenes([9]), [["finished", [1]]]);
+  });
+
+  test("まだ発表していない順位と得点は、誰にも送らない", () => {
+    const room = finish([901, 902, 903, 904]);
+    const shown = { final_third: [902], final_second: [902, 903] };
+    while (room.phase !== "finished") {
+      for (const view of allViews(room)) {
+        const numbers = [...walk(view)].map(([, value]) => value).filter((value) => value > 900);
+        assert.deepEqual(numbers.sort(), view.role === "player" ? [] : shown[room.phase]);
+        if (view.role === "player") assert.equal(view.me[0].rank, null);
+      }
+      advance(room);
+    }
+    assert.deepEqual(buildPlayerView(room, "DEVICE-SECRET-3").me.map((p) => [p.rank, p.score]), [[1, 904]]);
+  });
+
+  test("最終問題の加点から、合計点を誰にも送らない", () => {
+    const answers = [["teen", true, 1], ["teen", false, 2], ["teen", false, 3]];
+    const room = setup(answers, { totalRounds: 1 });
+    start(room);
+    answerAll(room, answers);
+    close(room);
+    advance(room);
+    advance(room);
+    for (const phase of ["reveal_winners", "reveal_generations"]) {
+      assert.equal(room.phase, phase);
+      for (const view of allViews(room)) {
+        assert.ok((view.me ?? view.players).every((player) => player.score == null));
+        assert.equal(view.ranking ?? null, null);
+      }
+      assert.equal(buildPlayerView(room, "DEVICE-SECRET-0").me[0].result.points, 10);
+      advance(room);
+    }
+    assert.equal(room.phase, "final_third");
+  });
+});
+
+test("問題数は、ランキング中なら最終問題の前まで変えられる", () => {
+  const TWO = [["teen", true, 1], ["teen", false, 2]];
+  const room = setup(TWO, { totalRounds: 5 });
+  const setRounds = (totalRounds) => applyHostAction(room, { type: "set_rounds", totalRounds });
+  const play = (topicId) => {
+    start(room, topicId);
+    answerAll(room, TWO);
+    assert.throws(() => setRounds(4), hasCode("bad_phase"));
+    close(room);
+    while (room.phase.startsWith("reveal") || room.phase === "closed") {
+      assert.throws(() => setRounds(4), hasCode("bad_phase"));
+      advance(room);
+    }
+  };
+  play("b1");
+  play("b2");
+  for (const value of [1, 2, 31, 2.5, "3"]) assert.throws(() => setRounds(value), hasCode("bad_rounds"));
+  setRounds(3);
+  setRounds(30);
+  setRounds(3);
+  play("b3");
+  assert.equal(room.phase, "final_second");
+  assert.throws(() => setRounds(4), hasCode("bad_phase"));
+  advance(room);
+  assert.throws(() => setRounds(4), hasCode("bad_phase"));
 });
 
 describe("入力の検証", () => {

@@ -209,8 +209,13 @@ const WAITING: Record<Exclude<PlayerView["phase"], "answering">, string> = {
   reveal_winners: "結果",
   reveal_generations: "結果",
   ranking: "現在の順位",
+  final_third: "大画面で発表中",
+  final_second: "大画面で発表中",
   finished: "最終結果",
 };
+
+/** もう次の問題がないので、参加者の追加を勧めない。 */
+const FINAL = new Set<PlayerView["phase"]>(["final_third", "final_second", "finished"]);
 
 function Waiting({ view, onAdd }: { view: PlayerView; onAdd: () => void }) {
   if (view.phase === "answering") return null;
@@ -231,23 +236,32 @@ function Waiting({ view, onAdd }: { view: PlayerView; onAdd: () => void }) {
       )}
       <ul className="me-list">
         {view.me.map((me) => (
-          <MeRow key={me.id} me={me} />
+          <MeRow key={me.id} me={me} isFinal={view.round?.isFinal ?? false} />
         ))}
       </ul>
-      {view.phase !== "finished" && <AddButton view={view} onAdd={onAdd} />}
+      {!FINAL.has(view.phase) && <AddButton view={view} onAdd={onAdd} />}
     </section>
   );
 }
 
-function resultText({ result }: Me): string {
+const lateText = (isFinal: boolean) => (isFinal ? "この問題には参加していません" : "次の問題から参加できます");
+
+function guessText({ ownGuess }: Me, isFinal: boolean): string {
+  if (!ownGuess) return "";
+  if (ownGuess.status === "late") return lateText(isFinal);
+  if (ownGuess.status === "missed") return "この問題は未回答です";
+  return `あなたの予想 ${ownGuess.guess!}人`;
+}
+
+function resultText({ result }: Me, isFinal: boolean): string {
   if (!result) return "";
-  if (result.status === "late") return "次の問題から参加できます";
+  if (result.status === "late") return lateText(isFinal);
   if (result.status === "missed") return "未回答 0点";
   const place = PLACES.find(({ id }) => id === result.place)?.label;
   return `予想 ${result.guess!}人${place ? `・${place}` : ""}`;
 }
 
-function MeRow({ me }: { me: Me }) {
+function MeRow({ me, isFinal }: { me: Me; isFinal: boolean }) {
   return (
     <li data-hit={me.result?.place ?? undefined}>
       <div className="me-main">
@@ -258,13 +272,14 @@ function MeRow({ me }: { me: Me }) {
               {me.rank}位
             </b>
           )}
-          {me.score}点
+          {me.score !== null && `${me.score}点`}
         </span>
       </div>
+      {me.ownGuess && <p className="me-guess">{guessText(me, isFinal)}</p>}
       {me.result && (
         <div className="me-result">
           <span>
-            {resultText(me)}
+            {resultText(me, isFinal)}
           </span>
           {me.result.points > 0 && (
             <b>

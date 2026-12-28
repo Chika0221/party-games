@@ -7,6 +7,8 @@ export type Phase =
   | "reveal_winners"
   | "reveal_generations"
   | "ranking"
+  | "final_third"
+  | "final_second"
   | "finished";
 
 export type Place = "exact" | "near" | "next";
@@ -43,11 +45,14 @@ type Reveal = {
 export type ProjectorView = Common &
   Reveal & { role: "projector"; players: { id: string; name: string; answered: boolean }[] };
 
-export type HostPlayer = { id: string; name: string; score: number; answered: boolean; connected: boolean };
+/** score は、最終問題の結果から優勝の発表までは null。 */
+export type HostPlayer = { id: string; name: string; score: number | null; answered: boolean; connected: boolean };
 export type HostView = Common & Reveal & { role: "host"; players: HostPlayer[]; topics: Topic[] };
 
+type AnswerStatus = "answered" | "missed" | "late";
+export type OwnGuess = { status: AnswerStatus; guess: number | null };
 export type OwnResult = {
-  status: "answered" | "missed" | "late";
+  status: AnswerStatus;
   guess: number | null;
   place: Place | null;
   points: number;
@@ -55,8 +60,10 @@ export type OwnResult = {
 export type Me = {
   id: string;
   name: string;
-  score: number;
+  score: number | null;
   answered: boolean;
+  /** 締め切りから人数の発表までだけ届く。 */
+  ownGuess: OwnGuess | null;
   result: OwnResult | null;
   rank: number | null;
 };

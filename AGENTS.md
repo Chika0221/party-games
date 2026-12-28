@@ -2,6 +2,8 @@
 
 基本的に日本語で回答してください。
 
+準備、起動、開発の流れは [README.md](README.md) にある。ゲームを足したり、コマンドを変えたりしたら README も直す。
+
 ## 構成
 
 - `packages/party-kit`: 共通部品。ゲーム固有の決まりは入れない
@@ -10,6 +12,8 @@
 - `scripts`: リポジトリ全体の道具
 
 `games/` の asasore・oogiri・attack25・nannin-yes・oogiri-live は元のリポジトリから履歴ごと取り込んだもので、party-kit を使っていない。oogiri-live は React の版が違うため workspaces に入れていない。中で `npm ci` して使う。
+
+`games/ishin-panel` は履歴なしで取り込んだもので、こちらも party-kit をまだ使っていない。
 
 ## 決まり
 
@@ -28,7 +32,7 @@
 
 ```bash
 npm run lint -w <名前>
-npm run typecheck -w <名前>
+npm run typecheck -w <名前>   # party-kit、template、template から作ったゲームだけ
 npm test -w <名前>
 npm run build -w <名前>
 ```

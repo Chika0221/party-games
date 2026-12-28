@@ -1,6 +1,5 @@
-"use client";
-
 import { useSyncExternalStore } from "react";
+import { withBase } from "party-kit/client";
 
 /** 大画面だけで鳴らす効果音。差し替えるときは public/audio の同じ名前のファイルを置き換える。 */
 const FILES = {
@@ -20,7 +19,7 @@ function getContext() {
   context = created;
   created.onstatechange = () => listeners.forEach((notify) => notify());
   for (const name of Object.keys(FILES) as SoundName[]) {
-    fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${FILES[name]}`)
+    fetch(withBase(FILES[name]))
       .then((response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         return response.arrayBuffer();
@@ -42,7 +41,7 @@ function subscribe(notify: () => void) {
 
 /** ブラウザは、画面を一度操作するまで音を止めている。鳴らせる状態なら true。 */
 export function useSoundReady() {
-  return useSyncExternalStore(subscribe, () => context?.state === "running", () => true);
+  return useSyncExternalStore(subscribe, () => context?.state === "running");
 }
 
 export function enableSound() {

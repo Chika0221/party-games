@@ -64,6 +64,8 @@ PORT=4000 npm start
 DATA_DIR=/var/data/nannin-yes npm start
 ```
 
+ファイルを読み込めないときは、`rooms.broken-*.json` という名前で残し、空の状態で始めます。以前の版（Next.js で動いていた頃）のファイルも同じ扱いです。
+
 ファイルには回答中の YES/NO と合言葉が入っています。人に渡したり、リポジトリに入れたりしないでください。
 
 ### 開発
@@ -72,9 +74,10 @@ DATA_DIR=/var/data/nannin-yes npm start
 npm run dev    # 開発サーバー
 npm test       # ゲームロジックと通信のテスト
 npm run lint
+npm run typecheck
 ```
 
-`server/`、`shared/`、`server.mjs` を変えたときは、開発サーバーを再起動してください。
+画面を直すと、すぐに反映されます。`server/`、`shared/`、`server.mjs` を変えたときは、開発サーバーを再起動してください。
 
 ## Render などで公開するとき
 
@@ -93,11 +96,11 @@ npm run lint
 
 | 場所 | 内容 |
 |---|---|
-| `server.mjs` | Next.js と Socket.IO を1つのサーバーで動かす入口 |
-| `server/game.mjs` | 得点、順位、世代別、進行、入力の検証、受信者別の公開状態 |
-| `server/sockets.mjs` | 認証、部屋の保管、送信 |
-| `server/store.mjs` | 部屋の状態の保存と復元 |
+| `server.mjs` | 起動。画面と Socket.IO を1つのサーバーで動かす |
+| `server/game.mjs` | 得点、順位、世代別、進行、入力の検証、受信者別の公開状態、復元した状態の確認 |
 | `server/topics.mjs` | 内蔵のお題50問 |
 | `shared/` | サーバーと画面で共有する定数、ふりがなの解析、型 |
-| `app/` | 画面 |
+| `app/` | 画面（React + Vite）。入口は `index.html` と `app/main.tsx` |
 | `test/` | テスト |
+
+部屋の作成・参加、司会者の認証、再接続、保存、QRコードは、共通部品の [party-kit](../../packages/party-kit) が受け持ちます。作りと通信は [ひな形の説明](../../template/docs/implementation.md) と同じです。

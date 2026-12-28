@@ -1,4 +1,4 @@
-/** server/game.mjs の build*View が送る形。 */
+/** server/game.mjs の views が送る形。 */
 export type Phase =
   | "lobby"
   | "answering"
@@ -47,7 +47,8 @@ export type ProjectorView = Common &
 
 /** score は、最終問題の結果から優勝の発表までは null。 */
 export type HostPlayer = { id: string; name: string; score: number | null; answered: boolean; connected: boolean };
-export type HostView = Common & Reveal & { role: "host"; players: HostPlayer[]; topics: Topic[] };
+/** nextTopicId は、次に追加するお題に付く id。 */
+export type HostView = Common & Reveal & { role: "host"; players: HostPlayer[]; topics: Topic[]; nextTopicId: string };
 
 type AnswerStatus = "answered" | "missed" | "late";
 export type OwnGuess = { status: AnswerStatus; guess: number | null };
@@ -70,5 +71,3 @@ export type Me = {
 export type PlayerView = Common & { role: "player"; me: Me[] };
 
 export type Views = { host: HostView; projector: ProjectorView; player: PlayerView };
-
-export type Reply<T = object> = ({ ok: true } & T) | { ok: false; code: string; message: string };

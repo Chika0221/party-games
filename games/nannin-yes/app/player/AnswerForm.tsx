@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState, type ReactNode } from "react";
 import { Batsu, Maru } from "@/app/components/Marks";
 import { Ruby } from "@/app/components/Ruby";

@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { Ruby } from "@/app/components/Ruby";
 import { TOPIC_MAX, TOPIC_RAW_MAX } from "@/shared/constants.mjs";
@@ -43,7 +41,7 @@ export function TopicPicker({ view, act, busy }: { view: HostView; act: Act; bus
         </button>
       </div>
 
-      <AddTopic act={act} onAdded={setSelectedId} />
+      <AddTopic act={act} onAdded={() => setSelectedId(view.nextTopicId)} />
 
       <h3>
         お題の一覧<small> 未使用 {unused} / {topics.length}</small>
@@ -72,7 +70,7 @@ export function TopicPicker({ view, act, busy }: { view: HostView; act: Act; bus
   );
 }
 
-function AddTopic({ act, onAdded }: { act: Act; onAdded: (id: string) => void }) {
+function AddTopic({ act, onAdded }: { act: Act; onAdded: () => void }) {
   const [text, setText] = useState("");
   const length = [...stripRuby(text.trim())].length;
   return (
@@ -83,7 +81,7 @@ function AddTopic({ act, onAdded }: { act: Act; onAdded: (id: string) => void })
         const reply = await act({ type: "add_topic", text });
         if (reply.ok) {
           setText("");
-          if (reply.topicId) onAdded(reply.topicId);
+          onAdded();
         }
       }}
     >

@@ -1,30 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { MAX_PLAYERS } from "../shared/constants.mjs";
+import { GameError } from "party-kit/server";
+import { PHASES, groupGenerations, rankPlayers, scoreGuesses } from "../server/game.mjs";
 import {
-  GameError,
-  PHASES,
-  ROOM_TTL_MS,
   addPlayer,
   applyHostAction,
   buildHostView,
   buildPlayerView,
   buildProjectorView,
   createRoom,
-  groupGenerations,
-  isExpired,
-  rankPlayers,
-  scoreGuesses,
   submitAnswer,
-} from "../server/game.mjs";
+} from "./helper.mjs";
 
 const GENERATIONS = ["elementary", "teen", "twenties", "thirties"];
 
 /** playersは [世代, YES/NO, 予想]。端末は1人1台。 */
 function setup(answers, options = {}) {
-  const room = createRoom({ code: "TEST", hostToken: "HOST-SECRET", now: 0, ...options });
+  const room = createRoom(options);
   answers.forEach(([generation], index) =>
-    addPlayer(room, { id: `p${index}`, deviceToken: `DEVICE-SECRET-${index}`, name: `ひと${index}`, generation }),
+    addPlayer(room, { id: `p${index}`, deviceId: `DEVICE-SECRET-${index}`, name: `ひと${index}`, generation }),
   );
   return room;
 }
@@ -47,7 +42,7 @@ const advance = (room) => applyHostAction(room, { type: "advance", from: room.ph
 const allViews = (room) => [
   buildHostView(room, new Set()),
   buildProjectorView(room),
-  ...room.players.map((player) => buildPlayerView(room, player.deviceToken)),
+  ...room.players.map((player) => buildPlayerView(room, player.deviceId)),
 ];
 const hasCode = (code) => (error) => error instanceof GameError && error.code === code;
 
@@ -119,20 +114,20 @@ const TWELVE = [
 ];
 
 describe("秘密の保護", () => {
-  test("どのフェーズ・受信者にも、トークンと個人の YES/NO を送らない", () => {
+  test("どのフェーズ・受信者にも、端末のIDと個人の YES/NO を送らない", () => {
     const room = setup(TWELVE);
     const seen = [];
     const inspect = () => {
       for (const view of allViews(room)) {
         seen.push(room.phase);
-        assert.ok(!JSON.stringify(view).includes("SECRET"), `${room.phase}: トークンが含まれる`);
+        assert.ok(!JSON.stringify(view).includes("SECRET"), `${room.phase}: 端末のIDが含まれる`);
         for (const [path, value] of walk(view)) {
           // yes という項目は、世代別の合計人数にだけ許す。
           if (/\.yes$/.test(path)) {
             assert.match(path, /^\.generations\.groups\.\d+\.yes$/);
             assert.equal(typeof value, "number");
           }
-          assert.doesNotMatch(path, /answers|deviceToken|hostToken|generation$/);
+          assert.doesNotMatch(path, /answers|deviceId|generation$/);
         }
       }
     };
@@ -182,7 +177,7 @@ describe("秘密の保護", () => {
     assert.deepEqual(allViews(a), allViews(b), "回答中は誰にも送らない");
     for (const room of [a, b]) {
       close(room);
-      addPlayer(room, { id: "late", deviceToken: "DEVICE-SECRET-3", name: "おそい", generation: "teen" });
+      addPlayer(room, { id: "late", deviceId: "DEVICE-SECRET-3", name: "おそい", generation: "teen" });
     }
     for (const phase of ["closed", "reveal_count"]) {
       assert.equal(a.phase, phase);
@@ -335,7 +330,7 @@ describe("進行", () => {
 
   test("途中参加: 受付中ならその問題から、締切後なら次の問題から", () => {
     const room = setup(TWO);
-    const add = (id) => addPlayer(room, { id, deviceToken: `T-${id}`, name: id, generation: "teen" });
+    const add = (id) => addPlayer(room, { id, deviceId: `T-${id}`, name: id, generation: "teen" });
     start(room);
     add("a");
     submitAnswer(room, "T-a", { playerId: "a", roundId: room.round.id, yes: true, guess: 3 });
@@ -448,29 +443,43 @@ describe("入力の検証", () => {
     for (const yes of ["true", 1, null, undefined]) assert.throws(send({ yes }), hasCode("bad_answer"));
     assert.throws(send({ roundId: 99 }), hasCode("closed"));
     assert.throws(send({}, "DEVICE-SECRET-1"), hasCode("not_your_player"));
-    assert.throws(() => submitAnswer(room, "DEVICE-SECRET-0", undefined), hasCode("not_your_player"));
+    assert.throws(() => submitAnswer(room, "DEVICE-SECRET-0", {}), hasCode("not_your_player"));
     assert.equal(room.round.answers.size, 0);
     send({ guess: 2 })();
   });
 
+  test("参加者の id は端末のIDと別で、1人ずつ違う", () => {
+    const room = createRoom();
+    for (const name of ["あ", "い"]) addPlayer(room, { deviceId: "DEVICE-SECRET", name, generation: "teen" });
+    const [a, b] = room.players;
+    assert.ok(a.id && b.id && a.id !== b.id && ![a.id, b.id].includes("DEVICE-SECRET"));
+    assert.deepEqual(buildPlayerView(room, "DEVICE-SECRET").me.map((p) => p.id), [a.id, b.id]);
+  });
+
+  test("追加したお題の id は、先に知らせた値と同じ", () => {
+    const room = createRoom();
+    for (const text of ["ひとつめ", "ふたつめ"]) {
+      const { nextTopicId } = buildHostView(room);
+      applyHostAction(room, { type: "add_topic", text });
+      assert.deepEqual(buildHostView(room).topics[0], { id: nextTopicId, text, used: false, custom: true });
+    }
+  });
+
   test("参加登録", () => {
     const room = setup([]);
-    const add = (patch) => addPlayer(room, { id: "x", deviceToken: "d", name: "あ", generation: "teen", ...patch });
+    const add = (patch) => addPlayer(room, { id: "x", deviceId: "d", name: "あ", generation: "teen", ...patch });
     for (const name of ["", "  ", "\u200b", "あ".repeat(13), 5, null]) assert.throws(() => add({ name }), hasCode("bad_name"));
     for (const generation of ["", "adult", null, "__proto__"]) assert.throws(() => add({ generation }), hasCode("bad_generation"));
     add({});
     assert.throws(() => add({ name: " あ " }), hasCode("name_taken"));
     for (let i = 0; i < 4; i++) add({ name: `い${i}` });
     assert.throws(() => add({ name: "ろく" }), hasCode("device_full"));
-    for (let i = room.players.length; i < MAX_PLAYERS; i++) add({ name: `う${i}`, deviceToken: `d${i}` });
-    assert.throws(() => add({ name: "さいご", deviceToken: "new" }), hasCode("room_full"));
+    for (let i = room.players.length; i < MAX_PLAYERS; i++) add({ name: `う${i}`, deviceId: `d${i}` });
+    assert.throws(() => add({ name: "さいご", deviceId: "new" }), hasCode("room_full"));
   });
 
   test("司会者の操作", () => {
     const room = setup([["teen"]]);
-    for (const action of [null, "close", {}, { type: "constructor" }, { type: "__proto__" }]) {
-      assert.throws(() => applyHostAction(room, action), hasCode("bad_action"));
-    }
     for (const totalRounds of [0, 31, 2.5, "5"]) {
       assert.throws(() => applyHostAction(room, { type: "set_rounds", totalRounds }), hasCode("bad_rounds"));
     }
@@ -486,10 +495,4 @@ describe("入力の検証", () => {
     applyHostAction(room, { type: "rename_player", playerId: "p0", name: "あたらしい" });
     assert.equal(room.players[0].name, "あたらしい");
   });
-});
-
-test("最後の操作から6時間で期限切れ", () => {
-  const room = createRoom({ code: "TEST", hostToken: "t", now: 1000 });
-  assert.equal(isExpired(room, 1000 + ROOM_TTL_MS - 1), false);
-  assert.equal(isExpired(room, 1000 + ROOM_TTL_MS), true);
 });

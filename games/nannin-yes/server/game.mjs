@@ -1,9 +1,12 @@
 /**
  * ゲームの決まりごと。通信（Socket.IO）を知らない純粋なロジックだけを置く。
  *
- * 部屋の内部状態には全員の YES/NO とトークンが入っている。外へ出してよいのは
- * build*View が組み立てたものだけで、部屋そのものを送ってはいけない。
+ * 部屋・認証・再接続・保存は party-kit が受け持つ。room は party-kit が部屋ごとに持つ状態。
+ * room には全員の YES/NO が入っている。外へ出してよいのは
+ * build*View が組み立てたものだけで、room そのものを送ってはいけない。
  */
+import { randomBytes } from "node:crypto";
+import { GameError } from "party-kit/server";
 import {
   GENERATIONS,
   MAX_CUSTOM_TOPICS,
@@ -33,18 +36,8 @@ export const PHASES = new Set([
   "finished",
 ]);
 
-export const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
-
-/** 利用者に見せてよいエラー。 */
-export class GameError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-}
-
 const fail = (code, message) => {
-  throw new GameError(code, message);
+  throw new GameError(message, code);
 };
 
 // ---- 計算 ----------------------------------------------------------------
@@ -145,12 +138,13 @@ function parseTopic(value) {
 
 // ---- 部屋と参加者 --------------------------------------------------------
 
-export function createRoom({ code, hostToken, totalRounds = ROUNDS_DEFAULT, now }) {
+const newPlayerId = () => randomBytes(6).toString("base64url");
+
+function createState({ totalRounds = ROUNDS_DEFAULT }) {
   return {
-    code,
-    hostToken,
     totalRounds: parseRounds(totalRounds),
     phase: "lobby",
+    /** deviceId は端末の公開ID。1台を何人かで使うので、参加者の id とは別にする。 */
     players: [],
     customTopics: [],
     usedTopicIds: new Set(),
@@ -158,25 +152,22 @@ export function createRoom({ code, hostToken, totalRounds = ROUNDS_DEFAULT, now 
     round: null,
     lastRoundId: 0,
     lastTopicId: 0,
-    lastActivity: now,
   };
 }
 
-export const isExpired = (room, now) => now - room.lastActivity >= ROOM_TTL_MS;
-
-export function addPlayer(room, { id, deviceToken, name, generation }) {
+function join(room, { name, generation }, deviceId) {
   if (!GENERATIONS.some((item) => item.id === generation)) {
     fail("bad_generation", "世代を選んでください");
   }
   if (room.players.length >= MAX_PLAYERS) fail("room_full", "この部屋は満員です");
-  if (room.players.filter((player) => player.deviceToken === deviceToken).length >= MAX_PLAYERS_PER_DEVICE) {
+  if (room.players.filter((player) => player.deviceId === deviceId).length >= MAX_PLAYERS_PER_DEVICE) {
     fail("device_full", `1台で参加できるのは${MAX_PLAYERS_PER_DEVICE}人までです`);
   }
-  room.players.push({ id, deviceToken, name: parseName(room, name), generation, score: 0 });
+  room.players.push({ id: newPlayerId(), deviceId, name: parseName(room, name), generation, score: 0 });
 }
 
-export function submitAnswer(room, deviceToken, input) {
-  const player = room.players.find((item) => item.id === input?.playerId && item.deviceToken === deviceToken);
+function answer(room, input, deviceId) {
+  const player = room.players.find((item) => item.id === input.playerId && item.deviceId === deviceId);
   if (!player) fail("not_your_player", "この端末の参加者ではありません");
   if (room.phase !== "answering" || room.round.id !== input.roundId) {
     fail("closed", "この問題は締め切られました");
@@ -288,11 +279,14 @@ function requireAnswering(room, action) {
   }
 }
 
+/** 次に追加するお題の id。司会者画面が、追加したお題をそのまま選べるように先に知らせる。 */
+const nextTopicId = (room) => `c${room.lastTopicId + 1}`;
+
 function findPlayer(room, id) {
   return room.players.find((player) => player.id === id) ?? fail("no_player", "参加者が見つかりません");
 }
 
-const HOST_ACTIONS = {
+const hostActions = {
   start_topic: startTopic,
   close(room, action) {
     requireAnswering(room, action);
@@ -329,9 +323,9 @@ const HOST_ACTIONS = {
   },
   add_topic(room, { text }) {
     if (room.customTopics.length >= MAX_CUSTOM_TOPICS) fail("too_many_topics", "追加できるお題の上限です");
-    const topic = { id: `c${++room.lastTopicId}`, text: parseTopic(text) };
+    const topic = { id: nextTopicId(room), text: parseTopic(text) };
+    room.lastTopicId += 1;
     room.customTopics.unshift(topic);
-    return { topicId: topic.id };
   },
   remove_topic(room, { topicId }) {
     const index = room.customTopics.findIndex((topic) => topic.id === topicId);
@@ -348,14 +342,6 @@ const HOST_ACTIONS = {
     if (room.phase === "answering") room.round.answers.delete(player.id);
   },
 };
-
-/** 司会者の操作を1つ実行する。トークンの確認は呼び出し側で済ませておく。 */
-export function applyHostAction(room, action) {
-  if (!action || typeof action !== "object" || !Object.hasOwn(HOST_ACTIONS, action.type)) {
-    fail("bad_action", "この操作はできません");
-  }
-  return HOST_ACTIONS[action.type](room, action) ?? {};
-}
 
 // ---- 受信者ごとの公開状態 ------------------------------------------------
 
@@ -379,10 +365,10 @@ function announcedRanking(room) {
 const hasAnswered = (room, player) => room.round?.answers.has(player.id) ?? false;
 
 /** どの受信者に送ってもよい共通部分。 */
-function buildCommon(room) {
+function buildCommon(room, { code }) {
   const { round } = room;
   return {
-    code: room.code,
+    code,
     phase: room.phase,
     playerCount: room.players.length,
     totalRounds: room.totalRounds,
@@ -418,10 +404,10 @@ function buildReveal(room) {
   };
 }
 
-export function buildProjectorView(room) {
+function buildProjectorView(room, _connectionId, info) {
   return {
     role: "projector",
-    ...buildCommon(room),
+    ...buildCommon(room, info),
     ...buildReveal(room),
     players: room.players.map((player) => ({
       id: player.id,
@@ -431,18 +417,18 @@ export function buildProjectorView(room) {
   };
 }
 
-/** @param {Set<string>} connectedTokens 接続中の端末トークン。画面には真偽値だけを送る。 */
-export function buildHostView(room, connectedTokens) {
+/** @param {Set<string>} connected 接続中の端末の deviceId。画面には真偽値だけを送る。 */
+function buildHostView(room, connected, info) {
   return {
     role: "host",
-    ...buildCommon(room),
+    ...buildCommon(room, info),
     ...buildReveal(room),
     players: room.players.map((player) => ({
       id: player.id,
       name: player.name,
       score: hidesScores(room) ? null : player.score,
       answered: hasAnswered(room, player),
-      connected: connectedTokens.has(player.deviceToken),
+      connected: connected.has(player.deviceId),
     })),
     topics: allTopics(room).map(({ id, text }) => ({
       id,
@@ -450,6 +436,7 @@ export function buildHostView(room, connectedTokens) {
       used: room.usedTopicIds.has(id),
       custom: id.startsWith("c"),
     })),
+    nextTopicId: nextTopicId(room),
   };
 }
 
@@ -471,15 +458,15 @@ function buildOwnResult(room, player) {
 }
 
 /** 参加者の端末には、その端末に登録した人のことだけを送る。本人の YES/NO も送り返さない。 */
-export function buildPlayerView(room, deviceToken) {
+function buildPlayerView(room, deviceId, info) {
   const ranking = room.phase === "ranking" || room.phase === "finished" ? rankPlayers(room.players) : [];
   return {
     role: "player",
-    ...buildCommon(room),
+    ...buildCommon(room, info),
     // 大画面のカウントアップより先に手元で答えが見えないよう、1つ後の場面から送る。
     yesCount: room.round?.result && SCORE_PHASES.has(room.phase) ? room.round.result.yesCount : null,
     me: room.players
-      .filter((player) => player.deviceToken === deviceToken)
+      .filter((player) => player.deviceId === deviceId)
       .map((player) => ({
         id: player.id,
         name: player.name,
@@ -491,3 +478,43 @@ export function buildPlayerView(room, deviceToken) {
       })),
   };
 }
+
+// ---- 復元 ----------------------------------------------------------------
+
+const isText = (value) => typeof value === "string" && value.length > 0;
+const isCount = (value) => Number.isInteger(value) && value >= 0;
+
+function check(ok) {
+  if (!ok) throw new Error("保存された状態の形が正しくありません");
+}
+
+/** ファイルから戻した状態が、続きから遊べる形かを確かめる。 */
+function restoreState(room) {
+  check(room && PHASES.has(room.phase));
+  check([room.totalRounds, room.roundsCompleted, room.lastRoundId, room.lastTopicId].every(isCount));
+  check([room.players, room.customTopics].every(Array.isArray) && room.usedTopicIds instanceof Set);
+  check(
+    room.players.every(
+      (player) => [player?.id, player?.deviceId, player?.name, player?.generation].every(isText) && isCount(player.score),
+    ),
+  );
+  check(room.customTopics.every((topic) => isText(topic?.id) && isText(topic.text)));
+
+  const { round } = room;
+  const settled = ["closed", "reveal_count", "reveal_winners", "reveal_generations"].includes(room.phase);
+  check(round || (!settled && room.phase !== "answering"));
+  if (round) {
+    check(isCount(round.id) && isCount(round.number) && isText(round.topic?.text) && round.answers instanceof Map);
+    check(!settled || round.result);
+    if (round.result) check(round.result.memberIds instanceof Set && Array.isArray(round.result.scores));
+  }
+  return room;
+}
+
+export const game = {
+  createState,
+  hostActions,
+  playerActions: { join, answer },
+  views: { host: buildHostView, projector: buildProjectorView, player: buildPlayerView },
+  restoreState,
+};

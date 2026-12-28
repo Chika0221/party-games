@@ -2,7 +2,7 @@ import { CodeForm } from "./components/RoomGate";
 import { Logo } from "./components/Marks";
 import { CreateRoom } from "./CreateRoom";
 
-export default function Home() {
+export function Home() {
   return (
     <main className="home">
       <section className="home-title">

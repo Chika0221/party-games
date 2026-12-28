@@ -5,7 +5,7 @@
 
 - 想定人数: 1部屋 10〜40人（上限60人。少人数でも動作はする）
 - 進行: 司会者が手動で操作する
-- 技術: Next.js（App Router）+ React + TypeScript + Tailwind CSS v4 + Socket.IO。カスタムサーバーで動かす（asasore と同じ構成）
+- 技術: React + Vite + TypeScript + Tailwind CSS v4 + Socket.IO。部屋・認証・再接続・保存は party-kit を使う
 
 ## 1. 画面
 

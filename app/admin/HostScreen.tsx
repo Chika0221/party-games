@@ -113,6 +113,7 @@ function HostHeader({ code }: { code: string }) {
 
 function NowPanel({ view, act, busy }: { view: HostView; act: Act; busy: boolean }) {
   const { phase, round } = view;
+  const nextNumber = view.roundsCompleted + 1;
   const advanceLabel = phase === "reveal_generations" && round?.isFinal ? "最終結果の発表へ" : ADVANCE_LABEL[phase];
   return (
     <>
@@ -169,11 +170,30 @@ function NowPanel({ view, act, busy }: { view: HostView; act: Act; busy: boolean
       )}
 
       {phase === "ranking" && (
-        <ConfirmButton
-          label="ここで終えて最終結果へ"
-          confirmLabel="残りの問題をやめて発表する"
-          onConfirm={() => act({ type: "finish" })}
-        />
+        <>
+          <div className="rounds-row">
+            <span className="field-label">問題数</span>
+            <RoundsStepper
+              value={view.totalRounds}
+              min={nextNumber}
+              onChange={(totalRounds) => act({ type: "set_rounds", totalRounds })}
+            />
+            {view.totalRounds > nextNumber && (
+              <button
+                className="btn btn-line"
+                disabled={busy}
+                onClick={() => act({ type: "set_rounds", totalRounds: nextNumber })}
+              >
+                次を最終問題にする
+              </button>
+            )}
+          </div>
+          <ConfirmButton
+            label="ここで終えて最終結果へ"
+            confirmLabel="残りの問題をやめて発表する"
+            onConfirm={() => act({ type: "finish" })}
+          />
+        </>
       )}
 
       {phase === "finished" && (

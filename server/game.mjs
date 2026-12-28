@@ -318,8 +318,14 @@ const HOST_ACTIONS = {
     room.phase = "lobby";
   },
   set_rounds(room, { totalRounds }) {
-    if (room.phase !== "lobby") fail("bad_phase", "問題数はロビーでだけ変更できます");
-    room.totalRounds = parseRounds(totalRounds);
+    if (room.phase !== "lobby" && room.phase !== "ranking") fail("bad_phase", "今は問題数を変更できません");
+    // 最終問題のあとに延ばすと、得点2倍の問題が2回になる。
+    if (room.phase === "ranking" && room.roundsCompleted >= room.totalRounds) {
+      fail("bad_phase", "最終問題のあとは問題数を変更できません");
+    }
+    const value = parseRounds(totalRounds);
+    if (value <= room.roundsCompleted) fail("bad_rounds", "終わった問題より少なくはできません");
+    room.totalRounds = value;
   },
   add_topic(room, { text }) {
     if (room.customTopics.length >= MAX_CUSTOM_TOPICS) fail("too_many_topics", "追加できるお題の上限です");

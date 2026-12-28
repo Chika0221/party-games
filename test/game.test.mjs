@@ -381,6 +381,33 @@ describe("最終結果", () => {
   });
 });
 
+test("問題数は、ランキング中なら最終問題の前まで変えられる", () => {
+  const TWO = [["teen", true, 1], ["teen", false, 2]];
+  const room = setup(TWO, { totalRounds: 5 });
+  const setRounds = (totalRounds) => applyHostAction(room, { type: "set_rounds", totalRounds });
+  const play = (topicId) => {
+    start(room, topicId);
+    answerAll(room, TWO);
+    assert.throws(() => setRounds(4), hasCode("bad_phase"));
+    close(room);
+    while (room.phase.startsWith("reveal") || room.phase === "closed") {
+      assert.throws(() => setRounds(4), hasCode("bad_phase"));
+      advance(room);
+    }
+  };
+  play("b1");
+  play("b2");
+  for (const value of [1, 2, 31, 2.5, "3"]) assert.throws(() => setRounds(value), hasCode("bad_rounds"));
+  setRounds(3);
+  setRounds(30);
+  setRounds(3);
+  play("b3");
+  assert.equal(room.phase, "final_second");
+  assert.throws(() => setRounds(4), hasCode("bad_phase"));
+  advance(room);
+  assert.throws(() => setRounds(4), hasCode("bad_phase"));
+});
+
 describe("入力の検証", () => {
   test("回答", () => {
     const room = setup([["teen"], ["teen"]]);

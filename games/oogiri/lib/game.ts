@@ -91,7 +91,7 @@ export function useRoomSocket(room: string, role: Role, name?: string) {
   const [error, setError] = useState<ConnectionError | null>(null);
 
   useEffect(() => {
-    const newSocket = io();
+    const newSocket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
     const needsToken = role === "player" || role === "audience";
     const token = needsToken ? getToken(room, role) : undefined;
     let stopped = false;

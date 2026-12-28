@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import { BASE_PATH } from "./browser";
 import { readStorage, writeStorage } from "./storage";
 
 const TIMEOUT_MS = 6000;
@@ -32,7 +33,7 @@ export function createPartyClient<Views extends Record<Role, object>>(name: stri
 
   /** 部屋を作り、司会者の合言葉をこの端末に保存する。 */
   async function createRoom(options: object = {}): Promise<Reply<{ room: string }>> {
-    const socket = io();
+    const socket = io({ path: `${BASE_PATH}/socket.io` });
     // つながらないときも「作成中」のまま止めない。
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, TIMEOUT_MS);
@@ -56,7 +57,7 @@ export function createPartyClient<Views extends Record<Role, object>>(name: stri
     const [view, setView] = useState<Views[R] | null>(null);
 
     useEffect(() => {
-      const socket = io();
+      const socket = io({ path: `${BASE_PATH}/socket.io` });
       socketRef.current = socket;
       let retry: ReturnType<typeof setTimeout> | undefined;
 

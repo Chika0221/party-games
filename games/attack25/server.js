@@ -14,18 +14,18 @@ async function main() {
   const { MediaStore } = await import("./server/media.mjs");
   await app.prepare();
 
-  const media = new MediaStore();
+  const media = new MediaStore({ basePath: process.env.BASE_PATH });
   const httpServer = createServer((req, res) => {
     if (!media.handle(req, res)) handler(req, res);
   });
-  attachGame(new Server(httpServer), { media });
+  attachGame(new Server(httpServer, { path: `${process.env.BASE_PATH ?? ""}/socket.io` }), { media });
 
   httpServer
     .once("error", (err) => {
       console.error(err);
       process.exit(1);
     })
-    .listen(port, () => {
+    .listen(port, process.env.HOST, () => {
       console.log(`> Ready on http://${hostname}:${port}`);
     });
 }

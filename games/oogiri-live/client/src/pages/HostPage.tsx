@@ -55,7 +55,7 @@ function HostView({ code, token }: { code: string; token: string }) {
           <span className="font-mono text-3xl tracking-widest">{code}</span>
         </h1>
         <Button variant="outline" asChild>
-          <a href={`/screen/${code}`} target="_blank" rel="noreferrer">
+          <a href={`${import.meta.env.BASE_URL}screen/${code}`} target="_blank" rel="noreferrer">
             大画面を開く（新しいタブ）
           </a>
         </Button>

@@ -12,7 +12,7 @@ const handler = app.getRequestHandler();
 await app.prepare();
 
 const httpServer = createServer(handler);
-attachGame(new Server(httpServer, { maxHttpBufferSize: 16 * 1024 }));
+attachGame(new Server(httpServer, { path: `${process.env.BASE_PATH ?? ""}/socket.io`, maxHttpBufferSize: 16 * 1024 }));
 
 
 httpServer
@@ -20,7 +20,7 @@ httpServer
     console.error(error);
     process.exit(1);
   })
-  .listen(port, () => {
+  .listen(port, process.env.HOST, () => {
     console.log(`> このパソコン: http://localhost:${port}`);
     for (const { address, family, internal } of Object.values(networkInterfaces()).flat()) {
       if (family === "IPv4" && !internal) console.log(`> 同じ Wi-Fi から: http://${address}:${port}`);

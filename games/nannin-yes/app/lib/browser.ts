@@ -23,4 +23,5 @@ export function useReducedMotion() {
   );
 }
 
-export const playerUrl = (origin: string, code: string) => `${origin}/player?room=${code}`;
+export const playerUrl = (origin: string, code: string) => 
+  `${origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/player?room=${code}`;

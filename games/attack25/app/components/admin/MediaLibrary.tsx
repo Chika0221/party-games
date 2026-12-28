@@ -13,7 +13,7 @@ async function upload(file: File): Promise<UploadResult> {
     return { success: false, message: `1件${limit(ASSET_MAX_BYTES)}までです。小さくしてからアップロードしてください。` };
   }
   try {
-    const response = await fetch("/media", {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/media`, {
       method: "POST",
       headers: { "X-File-Name": encodeURIComponent(file.name) },
       body: file,

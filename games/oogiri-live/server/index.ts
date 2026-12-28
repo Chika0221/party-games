@@ -2,13 +2,16 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from './app.ts'
 
 const port = Number(process.env.PORT ?? 3000)
-const app = createApp({ distDir: fileURLToPath(new URL('../dist', import.meta.url)) })
+// ハブから動かすときだけ、/ゲーム名 が入る
+const basePath = process.env.BASE_PATH ?? ''
+const distDir = fileURLToPath(new URL(basePath ? '../dist-hub' : '../dist', import.meta.url))
+const app = createApp({ distDir, basePath })
 
 app.httpServer.on('error', (error) => {
   console.error('サーバーを起動できませんでした', error)
   process.exit(1)
 })
-app.httpServer.listen(port, '0.0.0.0', () => {
+app.httpServer.listen(port, process.env.HOST ?? '0.0.0.0', () => {
   console.log(`http://localhost:${port} で待ち受けています`)
 })
 

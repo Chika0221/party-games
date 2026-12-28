@@ -7,7 +7,7 @@ import { TopPage } from './pages/TopPage.tsx'
 
 // 画面の切り替えはページの読み込みで行うので、URL は最初に1回だけ見ればよい
 export function App() {
-  const [, page, rawCode] = location.pathname.split('/')
+  const [, page, rawCode] = location.pathname.slice(import.meta.env.BASE_URL.length - 1).split('/')
   if (!page || (page === 'room' && !rawCode)) return <TopPage />
 
   const code = normalizeRoomCode(rawCode)

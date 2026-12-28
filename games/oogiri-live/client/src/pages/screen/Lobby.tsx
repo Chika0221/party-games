@@ -4,7 +4,7 @@ import { MIN_PLAYERS } from '../../../../shared/rules.ts'
 import { DISCLAIMER } from '../../components/chat.tsx'
 
 const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-export const joinUrl = (code: string) => `${location.origin}/room/${code}`
+export const joinUrl = (code: string) => `${location.origin}${import.meta.env.BASE_URL}room/${code}`
 
 export function Lobby({ room }: { room: RoomState }) {
   return (

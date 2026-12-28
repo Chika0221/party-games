@@ -84,7 +84,7 @@ function HostHeader({ code }: { code: string }) {
         部屋コード <b>{code}</b>
       </p>
       <div className="host-links">
-        <a className="btn btn-ink" href={`/projector?room=${code}`} target="_blank" rel="noreferrer">
+        <a className="btn btn-ink" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/projector?room=${code}`} target="_blank" rel="noreferrer">
           大画面を開く
         </a>
         <button

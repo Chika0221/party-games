@@ -11,6 +11,7 @@ const MAX_MESSAGE_BYTES = 16 * 1024;
 /**
  * Next.js と Socket.IO を同じポートで動かす。
  * 環境変数: NODE_ENV、PORT、SSL_KEY_FILE と SSL_CERT_FILE（両方あれば https）。
+ * ハブから動かすときは、BASE_PATH（/ゲーム名）と HOST（待ち受けるアドレス）も入る。
  *
  * @template State
  * @param {object} options
@@ -30,7 +31,10 @@ export async function startServer({ next, game }) {
   await app.prepare();
   const handler = app.getRequestHandler();
   const httpServer = https ? createHttpsServer(https, handler) : createHttpServer(handler);
-  const io = new Server(httpServer, { maxHttpBufferSize: MAX_MESSAGE_BYTES });
+  const io = new Server(httpServer, {
+    path: `${process.env.BASE_PATH ?? ""}/socket.io`,
+    maxHttpBufferSize: MAX_MESSAGE_BYTES,
+  });
   attachRooms(io, game);
 
   let stopping = false;
@@ -50,7 +54,7 @@ export async function startServer({ next, game }) {
       console.error(error);
       process.exit(1);
     })
-    .listen(port, () => {
+    .listen(port, process.env.HOST, () => {
       const scheme = https ? "https" : "http";
       console.log(`> このパソコン: ${scheme}://localhost:${port}`);
       for (const net of Object.values(networkInterfaces()).flat()) {

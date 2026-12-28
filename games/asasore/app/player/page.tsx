@@ -96,7 +96,7 @@ function PlayerContent() {
   }, [permissionGranted, needsPermission]);
 
   useEffect(() => {
-    const newSocket = io();
+    const newSocket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
     setSocket(newSocket);
 
     newSocket.emit("join_room", { room_id: room, name, role: "player" });

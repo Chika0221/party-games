@@ -38,7 +38,7 @@ export function Notice({ title, children }: { title: string; children?: ReactNod
 export function HomeLink() {
   return (
     <Button variant="link" className="self-start px-0 underline" asChild>
-      <a href="/">トップへ戻る</a>
+      <a href={import.meta.env.BASE_URL}>トップへ戻る</a>
     </Button>
   )
 }

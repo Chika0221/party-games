@@ -37,7 +37,7 @@ export default function BoardPage() {
   // 音の担当が決まっていれば、その画面だけで鳴らす
   const playSound = (file: string, owner = soundBoard) => {
     if (owner && owner !== socket.id) return;
-    new Audio(`/audios/${file}`).play().catch((e) => console.log("Audio play failed:", e));
+    new Audio(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/audios/${file}`).play().catch((e) => console.log("Audio play failed:", e));
   };
 
   const enableSound = () => {

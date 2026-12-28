@@ -12,7 +12,7 @@ function ProjectorContent() {
   const [gameState, setGameState] = useState<GameState | null>(null);
 
   useEffect(() => {
-    const newSocket = io();
+    const newSocket = io({ path: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/socket.io` });
 
     newSocket.emit("join_room", { room_id: room, role: "projector" });
 

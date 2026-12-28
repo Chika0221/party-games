@@ -20,7 +20,7 @@ function getContext() {
   context = created;
   created.onstatechange = () => listeners.forEach((notify) => notify());
   for (const name of Object.keys(FILES) as SoundName[]) {
-    fetch(FILES[name])
+    fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${FILES[name]}`)
       .then((response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         return response.arrayBuffer();

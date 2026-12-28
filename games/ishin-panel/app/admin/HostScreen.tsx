@@ -40,7 +40,7 @@ export function HostScreen({ code }: { code: string }) {
       <OfflineBar online={online} />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl">司会者 部屋 {view.code}</h1>
-        <a className="btn" href={`/projector?room=${view.code}`} target="_blank" rel="noreferrer">大画面を開く</a>
+        <a className="btn" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/projector?room=${view.code}`} target="_blank" rel="noreferrer">大画面を開く</a>
       </header>
       <p className="error" role="alert">{error}</p>
 

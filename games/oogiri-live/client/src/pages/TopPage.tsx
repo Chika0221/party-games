@@ -17,7 +17,7 @@ export function TopPage() {
     setCreating(true)
     const result = await createRoom()
     if (result.ok && saveToken('host', result.code, result.token)) {
-      location.assign(`/host/${result.code}`)
+      location.assign(`${import.meta.env.BASE_URL}host/${result.code}`)
       return
     }
     setCreating(false)
@@ -39,7 +39,7 @@ export function TopPage() {
         <CardContent>
           <NameForm
             onJoined={(code, token) => {
-              if (saveToken('participant', code, token)) location.assign(`/room/${code}`)
+              if (saveToken('participant', code, token)) location.assign(`${import.meta.env.BASE_URL}room/${code}`)
               else setError(STORAGE_ERROR)
             }}
           />

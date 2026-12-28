@@ -36,12 +36,6 @@ export function uploadId(ref) {
   return UPLOAD_REF.exec(ref)?.[1] ?? null;
 }
 
-/** ボード画面が読み込む場所 @param {string} ref */
-export function mediaSrc(ref) {
-  const id = uploadId(ref);
-  return id ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/media/${id}` : ref;
-}
-
 /**
  * 素材の指定（upload:ID か URL）を確かめる。問題があれば理由を、なければ null を返す。
  * @param {unknown} ref

@@ -1,4 +1,4 @@
-/* ボード画面。長さは 16:9 のステージ幅を基準にした cqw で書き、画面の大きさによらず同じ比率にする */
+/* 大画面。長さは 16:9 のステージ幅を基準にした cqw で書き、画面の大きさによらず同じ比率にする */
 .stage {
   container-type: size;
   position: relative;
@@ -21,11 +21,13 @@
 .stage-title {
   font-size: 2.5cqw;
   font-weight: 900;
+  line-height: 1.15;
   letter-spacing: 0.12em;
   color: #ffe9b0;
   text-shadow: 0 0.15cqw 0.3cqw #000a;
   white-space: nowrap;
 }
+.stage-room { font-size: 1.3cqw; font-weight: 800; line-height: 1.15; letter-spacing: 0.08em; }
 .stage-status {
   height: 100%;
   display: flex;
@@ -125,6 +127,24 @@
   box-shadow: 0 0 1cqw #ffd21f80, inset 0 0 1cqw #ffd21f59;
   animation: target-pulse 0.9s ease-in-out 4;
 }
+
+/* ---- 参加の案内。盤面の右の空きに置く ---- */
+.invite {
+  position: absolute;
+  top: 9cqw;
+  right: 2cqw;
+  width: 20cqw;
+  padding: 1cqw;
+  background: #fffaf0;
+  color: #1c1917;
+  border-block: 0.4cqw solid var(--color-gold);
+  text-align: center;
+  font-size: 1.6cqw;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.invite-qr { width: 100%; }
+.invite strong { display: block; font-size: 4cqw; line-height: 1.1; letter-spacing: 0.1em; }
 
 /* ---- 問題と解答 ---- */
 .telop {

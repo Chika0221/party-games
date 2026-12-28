@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, HISTORY_MAX, SEAT_RELEASE_MS } from "../server/game.mjs";
 
-const token = (n) => String(n).padStart(32, "0");
 const ok = (result) => assert.equal(result.success, true, result.message);
 const ng = (result) => assert.equal(result.success, false);
 const flipAll = (game) => { while (game.flipNext()); };
@@ -10,59 +9,72 @@ const flipAll = (game) => { while (game.flipNext()); };
 const place = (game, n, color, force = false) => game.placePanel({ index: n - 1, color, force });
 const at = (game, n) => game.board[n - 1];
 
-function gameWith(count) {
-  const game = new Game();
-  for (let i = 1; i <= count; i++) ok(game.join(`s${i}`, { name: `P${i}`, token: token(i) }, 0));
+/** s1, s2… は端末のID。時刻は clock.now で進める */
+function gameWith(count, clock = { now: 0 }) {
+  const game = new Game({ now: () => clock.now });
+  for (let i = 1; i <= count; i++) ok(game.join(`s${i}`, { name: `P${i}` }));
   return game;
 }
 
 test("4人まで色順に参加でき、同名と5人目は断る", () => {
   const game = gameWith(3);
-  ng(game.join("x", { name: " ｐ1 ", token: token(9) }, 0));
-  ok(game.join("s4", { name: "P4", token: token(4) }, 0));
+  ng(game.join("x", { name: " ｐ1 " }));
+  ok(game.join("s4", { name: "P4" }));
   assert.deepEqual(game.players.map((p) => p.color), [1, 2, 3, 4]);
-  ng(game.join("x", { name: "P5", token: token(5) }, 0));
+  ng(game.join("x", { name: "P5" }));
 });
 
-test("切断しても席は残り、トークンで同じ色に戻る", () => {
+test("切断しても席は残り、同じ端末なら同じ色に戻る", () => {
   const game = gameWith(2);
-  game.disconnect("s2", 0);
-  assert.equal(game.view("viewer").players[1].connected, false);
-  const result = game.resume("new", { token: token(2) });
-  assert.deepEqual([result.success, result.color, result.replaced], [true, 2, null]);
-  assert.equal(game.resume("y", { token: token(8) }).reason, "notFound");
+  const seat = game.seatOf("s2");
+  game.setConnected("s2", false);
+  assert.equal(game.view("player").players[1].connected, false);
+  game.setConnected("s2", true);
+  assert.equal(game.view("player").players[1].connected, true);
+  assert.deepEqual(game.seatOf("s2"), seat);
+  assert.equal(seat.color, 2);
+  assert.equal(game.seatOf("s8"), null);
 });
 
-test("使用中の席は、本人のタブだけが引き継げる", () => {
+test("同じ端末からの参加の再送は、元の席のまま。席のない端末の切断は影響しない", () => {
   const game = gameWith(1);
-  assert.equal(game.resume("tab2", { token: token(1), takeOver: false }).reason, "inUse");
-  assert.equal(game.resume("tab2", { token: token(1), takeOver: true }).replaced, "s1");
-  // 古い接続の切断は、引き継いだ席に影響しない
-  assert.equal(game.disconnect("s1", 0), false);
+  ok(game.join("s1", { name: "別名" }));
+  assert.deepEqual(game.players.map((p) => p.name), ["P1"]);
+  const before = JSON.stringify(game.players);
+  game.setConnected("stranger", false);
+  game.setConnected("s1", true);
+  assert.equal(JSON.stringify(game.players), before);
 });
 
 test("満席の時だけ、30秒以上切断している最も古い席を譲る", () => {
-  const game = gameWith(4);
-  game.disconnect("s3", 100);
-  game.disconnect("s2", 200);
-  ng(game.join("x", { name: "New", token: token(5) }, 100 + SEAT_RELEASE_MS - 1));
-  const result = game.join("x", { name: "New", token: token(5) }, 200 + SEAT_RELEASE_MS);
-  assert.equal(result.color, 3);
-  ng(game.resume("s3b", { token: token(3) }));
+  const clock = { now: 100 };
+  const game = gameWith(4, clock);
+  game.setConnected("s3", false);
+  clock.now = 200;
+  game.setConnected("s2", false);
+  clock.now = 100 + SEAT_RELEASE_MS - 1;
+  ng(game.join("x", { name: "New" }));
+  clock.now = 200 + SEAT_RELEASE_MS;
+  ok(game.join("x", { name: "New" }));
+  assert.equal(game.seatOf("x").color, 3);
+  assert.equal(game.seatOf("s3"), null);
 });
 
 test("解答中の席は譲らず、切断や退出でも名前と色を保つ", () => {
-  const game = gameWith(4);
+  const clock = { now: 0 };
+  const game = gameWith(4, clock);
   ok(game.buzz("s1"));
-  game.disconnect("s1", 0);
-  ng(game.join("x", { name: "New", token: token(5) }, SEAT_RELEASE_MS * 2));
+  game.setConnected("s1", false);
+  clock.now = SEAT_RELEASE_MS * 2;
+  ng(game.join("x", { name: "New" }));
   assert.deepEqual([game.buzzed.name, game.buzzed.color], ["P1", 1]);
 
   const other = gameWith(1);
   ok(other.buzz("s1"));
   ok(other.leave("s1"));
   assert.equal(other.buzzed.name, "P1");
-  assert.equal(other.join("x", { name: "New", token: token(5) }, 0).color, 2);
+  ok(other.join("x", { name: "New" }));
+  assert.equal(other.seatOf("x").color, 2);
 });
 
 test("参加者だけが早押しでき、先着1人だけが解答権を得る", () => {
@@ -81,7 +93,7 @@ test("誤答者だけが次の問題まで休みになる", () => {
   ng(game.buzz("s1"));
   ok(game.buzz("s2"));
   ok(game.judgeWrong());
-  assert.ok(game.view("viewer").players.every((p) => p.lockedOut));
+  assert.ok(game.view("player").players.every((p) => p.lockedOut));
   ok(game.updateQuestion({ questionText: "次", answerText: "A", showAnswer: false }));
   ok(game.buzz("s1"));
 });
@@ -119,10 +131,10 @@ test("解答は表示するまで司会者にだけ見える", () => {
   const game = new Game();
   ng(game.updateQuestion({ showAnswer: true }));
   ok(game.updateQuestion({ questionText: "Q", answerText: "秘密" }));
-  assert.equal(game.view("viewer").answerText, "");
-  assert.equal(game.view("admin").answerText, "秘密");
+  assert.equal(game.view("player").answerText, "");
+  assert.equal(game.view("host").answerText, "秘密");
   ok(game.updateQuestion({ showAnswer: true }));
-  assert.equal(game.view("viewer").answerText, "秘密");
+  assert.equal(game.view("player").answerText, "秘密");
 });
 
 test("配置ルールを強制し、強制上書きだけは例外", () => {
@@ -196,7 +208,7 @@ test("消したマスの枠は、取り直し・1手戻す・盤面リセット�
     ok(place(game, 15, 1));
     flipAll(game);
     ok(game.erasePanel({ index: 13 }));
-    assert.deepEqual(game.view("viewer").erasedPanels, [13]);
+    assert.deepEqual(game.view("player").erasedPanels, [13]);
     return game;
   };
 
@@ -235,21 +247,59 @@ test("履歴には上限がある", () => {
 
 test("不正な入力は断り、状態を変えない", () => {
   const game = flipReady();
-  ok(game.join("s1", { name: "P1", token: token(1) }, 0));
+  ok(game.join("s1", { name: "P1" }));
   ok(game.startAttackChance());
   ok(place(game, 15, 1));
   flipAll(game);
-  const before = JSON.stringify(game.view("admin"));
+  const before = JSON.stringify(game.view("host"));
   const bad = [undefined, null, 1, "x", [], {}, { index: -1 }, { index: 25 }, { index: 1.5 }, { index: "1", color: 1 },
-    { index: 0, color: 9, force: true }, { index: 0, color: "1", force: true }, { name: {}, token: token(2) },
-    { name: "A", token: "short" }, { name: " \n", token: token(2) }, { name: "あ".repeat(21), token: token(2) },
+    { index: 0, color: 9, force: true }, { index: 0, color: "1", force: true }, { name: {} },
+    { name: " \n" }, { name: "あ".repeat(21) }, { name: "p1" },
     { questionText: 1 }, { answerText: {} }, { showAnswer: "yes" }, { questionText: "あ".repeat(501) }];
   for (const payload of bad) {
     game.placePanel(payload);
     game.erasePanel(payload);
-    game.join("z", payload, 0);
-    game.resume("z", payload);
+    game.join("z", payload);
     game.updateQuestion(payload);
   }
-  assert.equal(JSON.stringify(game.view("admin")), before);
+  assert.equal(JSON.stringify(game.view("host")), before);
+});
+
+test("保存した状態から、席・早押し・盤面・履歴を保って戻る", () => {
+  const clock = { now: 0 };
+  const game = gameWith(4, clock);
+  ok(game.updateQuestion({ questionText: "Q", answerText: "A" }));
+  ok(game.buzz("s1"));
+  ok(game.judgeWrong());
+  ok(game.buzz("s2"));
+  ok(place(game, 13, 1));
+  ok(place(game, 14, 2));
+  ok(place(game, 15, 1));
+  const saved = JSON.parse(JSON.stringify(game.save()));
+
+  clock.now = 60_000;
+  const back = new Game({ now: () => clock.now });
+  back.restore(saved);
+  const offline = (view) => ({ ...view, players: view.players.map((p) => ({ ...p, connected: false })) });
+  assert.deepEqual(back.view("host"), offline(game.view("host")));
+  // 止まっていた時間は、席を譲るまでの時間に数えない
+  ng(back.join("x", { name: "New" }));
+  back.setConnected("s1", true);
+  assert.equal(back.seatOf("s1").color, 1);
+  ng(back.buzz("s1"));
+  flipAll(back);
+  assert.equal(at(back, 14), 1);
+  ok(back.undo());
+  assert.deepEqual([at(back, 14), at(back, 15)], [2, 0]);
+});
+
+test("形のおかしい保存データは、例外を投げて断る", () => {
+  const good = gameWith(2).save();
+  new Game().restore(structuredClone(good));
+  for (const broken of [
+    null, {}, { ...good, board: [] }, { ...good, board: Array(25).fill(9) }, { ...good, attackPhase: "x" },
+    { ...good, players: [good.players[0], good.players[0]] }, { ...good, players: [{ id: "p1" }] },
+    { ...good, history: [{}] }, { ...good, pendingFlips: [25] }, { ...good, buzzed: {} }, { ...good, stage: null },
+    { ...good, stage: { ...good.stage, order: [] } }, { ...good, stage: { ...good.stage, format: "hidden" } },
+  ]) assert.throws(() => new Game().restore(broken));
 });

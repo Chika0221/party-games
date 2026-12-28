@@ -1,6 +1,8 @@
+import { withBase } from "party-kit/client";
 import React, { useState } from "react";
 import { ASSETS_MAX_COUNT, ASSETS_TOTAL_BYTES, ASSET_MAX_BYTES } from "../../../shared/media.mjs";
 import type { Asset, AssetKind } from "../../../shared/types";
+import { hostToken } from "../../lib/party";
 
 const KIND_LABELS: Record<AssetKind, string> = { image: "画像", video: "映像", audio: "音声" };
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)}MB`;
@@ -8,14 +10,18 @@ const limit = (bytes: number) => `${bytes / 1024 / 1024}MB`;
 
 type UploadResult = { success: true; id: string; kind: AssetKind } | { success: false; message: string };
 
-async function upload(file: File): Promise<UploadResult> {
+async function upload(code: string, file: File): Promise<UploadResult> {
   if (file.size > ASSET_MAX_BYTES) {
     return { success: false, message: `1件${limit(ASSET_MAX_BYTES)}までです。小さくしてからアップロードしてください。` };
   }
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/media`, {
+    const response = await fetch(withBase("/media"), {
       method: "POST",
-      headers: { "X-File-Name": encodeURIComponent(file.name) },
+      headers: {
+        "X-File-Name": encodeURIComponent(file.name),
+        "X-Room-Code": code,
+        "X-Host-Token": hostToken(code) ?? "",
+      },
       body: file,
     });
     return await response.json();
@@ -25,13 +31,14 @@ async function upload(file: File): Promise<UploadResult> {
 }
 
 interface MediaLibraryProps {
+  code: string;
   assets: Asset[];
   onUploaded: (id: string, kind: AssetKind) => void;
   send: (event: string, payload?: object) => void;
 }
 
 /** サーバーに一時保存する素材のアップロード・一覧・削除 */
-export function MediaLibrary({ assets, onUploaded, send }: MediaLibraryProps) {
+export function MediaLibrary({ code, assets, onUploaded, send }: MediaLibraryProps) {
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const used = assets.reduce((total, asset) => total + asset.size, 0);
@@ -42,7 +49,7 @@ export function MediaLibrary({ assets, onUploaded, send }: MediaLibraryProps) {
     setUploading(true);
     const problems: string[] = [];
     for (const file of files) {
-      const result = await upload(file);
+      const result = await upload(code, file);
       if (result.success) onUploaded(result.id, result.kind);
       else problems.push(`${file.name}: ${result.message}`);
     }
@@ -90,7 +97,7 @@ export function MediaLibrary({ assets, onUploaded, send }: MediaLibraryProps) {
         </ul>
       )}
       <p className="text-stone-500">
-        1件{limit(ASSET_MAX_BYTES)}まで。サーバーが再起動・スリープすると消えるため、当日に登録してください。
+        1件{limit(ASSET_MAX_BYTES)}まで。部屋を閉じるか、サーバーが再起動・スリープすると消えるため、当日に登録してください。
       </p>
     </div>
   );

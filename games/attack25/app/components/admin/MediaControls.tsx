@@ -5,34 +5,39 @@ import type { BoardScreen, Format, MediaState } from "../../../shared/types";
 interface MediaControlsProps {
   format: Format;
   media: MediaState;
+  /** 素材がサーバーに残っていない */
+  missing: boolean;
   boards: BoardScreen[];
   send: (event: string, payload?: object) => void;
 }
 
-/** ボード画面で起きている、司会者が対応すべきこと */
-function findProblems(format: Format, boards: BoardScreen[]): string[] {
-  if (boards.length === 0) return ["ボード画面が開かれていません。"];
+/** 大画面で起きている、司会者が対応すべきこと */
+function findProblems(format: Format, missing: boolean, boards: BoardScreen[]): string[] {
+  if (missing) {
+    return ["サーバーが起動し直したため、この素材は消えています。続けて使うには、素材を追加し直してから選び、問題を表示し直してください。"];
+  }
+  if (boards.length === 0) return ["大画面が開かれていません。"];
   const problems = [];
   if (boards.some((b) => b.status === "error")) {
-    problems.push("素材を読み込めないボード画面があります。URLか素材を確認してください。");
+    problems.push("素材を読み込めない大画面があります。URLか素材を確認してください。");
   }
   if (format === "video" || format === "music") {
     const sound = boards.find((b) => b.sound);
     if (!sound) {
-      problems.push("音を出すボード画面がありません。ボード画面で「音を有効にする」を押してください。");
+      problems.push("音を出す大画面がありません。大画面で「音を有効にする」を押してください。");
     } else if (sound.status === "blocked") {
-      problems.push("ブラウザが再生を止めています。ボード画面で「音を有効にする」を押してください。");
+      problems.push("ブラウザが再生を止めています。大画面で「音を有効にする」を押してください。");
     }
   }
   if (problems.length === 0 && boards.some((b) => b.status === "loading")) {
-    problems.push("ボード画面で素材を読み込んでいます...");
+    problems.push("大画面で素材を読み込んでいます...");
   }
   return problems;
 }
 
 /** 出題中の隠し絵・映像・音楽を動かす */
-export function MediaControls({ format, media, boards, send }: MediaControlsProps) {
-  const problems = findProblems(format, boards);
+export function MediaControls({ format, media, missing, boards, send }: MediaControlsProps) {
+  const problems = findProblems(format, missing, boards);
   const isHidden = format === "hidden";
   const isClip = format === "video" || format === "music";
   const allOpen = isHidden && media.opened.length >= COVER_COUNT;

@@ -29,6 +29,7 @@ export interface MediaState {
 
 export type MediaStatus = "loading" | "ready" | "blocked" | "error";
 
+/** 開いている大画面 */
 export interface BoardScreen {
   id: number;
   /** 音を出す担当の画面 */
@@ -62,8 +63,8 @@ export interface BuzzedPlayer {
   correct: boolean;
 }
 
-export interface GameState {
-  role: "admin" | "board" | "viewer";
+/** 全部の画面に届く内容 */
+export interface PublicState {
   board: number[];
   players: PublicPlayer[];
   buzzed: BuzzedPlayer | null;
@@ -74,12 +75,6 @@ export interface GameState {
   format: Format;
   /** 参加者には常に null が届く */
   media: MediaState | null;
-  /** 音を出す担当のボード画面の接続ID。参加者には届かない */
-  soundBoard: string | null;
-  /** 開いているボード画面。司会者にだけ届く */
-  boards: BoardScreen[];
-  /** アップロード済みの素材。司会者にだけ届く */
-  assets: Asset[];
   attackPhase: AttackPhase;
   attackUsed: boolean;
   lastPlaced: number | null;
@@ -89,8 +84,25 @@ export interface GameState {
   canUndo: boolean;
 }
 
-export type ActionResult = { success: true } | { success: false; message: string };
+export interface Seat {
+  id: string;
+  name: string;
+  color: number;
+}
 
-export type JoinResult =
-  | { success: true; id: string; name: string; color: number }
-  | { success: false; message: string; reason?: "inUse" | "notFound" };
+export type Views = {
+  host: PublicState & {
+    /** 開いている大画面 */
+    boards: BoardScreen[];
+    /** アップロード済みの素材 */
+    assets: Asset[];
+  };
+  projector: PublicState & {
+    /** 音を出す担当。"self" はこの画面、"other" はほかの大画面、null は未定 */
+    sound: "self" | "other" | null;
+  };
+  player: PublicState & {
+    /** この端末の席。参加していなければ null */
+    me: Seat | null;
+  };
+};

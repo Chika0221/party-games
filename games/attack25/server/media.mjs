@@ -98,8 +98,6 @@ export class MediaStore {
     /** 保存済みと受信中の合計 */
     this.usedBytes = 0;
     this.receiving = 0;
-    /** 一覧が変わった時に呼ばれる */
-    this.onChange = () => {};
   }
 
   list() {
@@ -120,12 +118,18 @@ export class MediaStore {
     return true;
   }
 
+  /** 部屋が閉じたときに、全部を捨てる */
+  clear() {
+    for (const id of [...this.assets.keys()]) this.delete(id);
+  }
+
   /**
    * /media へのリクエストなら処理して true を返す。
    * @param {import("node:http").IncomingMessage} req
    * @param {import("node:http").ServerResponse} res
+   * @param {{ isHost: (code: unknown, token: unknown) => boolean, update: (code: string) => boolean }} rooms 司会者かどうかの確認と、一覧の配信に使う
    */
-  handle(req, res) {
+  handle(req, res, rooms) {
     const fullPath = (req.url ?? "").split("?")[0];
     if (!fullPath.startsWith(this.basePath)) return false;
     const path = fullPath.slice(this.basePath.length);
@@ -135,7 +139,7 @@ export class MediaStore {
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
 
     const id = PATH.exec(path)?.[1];
-    if (path === "/media" && req.method === "POST") this.#receive(req, res);
+    if (path === "/media" && req.method === "POST") this.#receive(req, res, rooms);
     else if (id && (req.method === "GET" || req.method === "HEAD")) this.#serve(id, req, res);
     else this.#reject(req, res, 404, "見つかりません。");
     return true;
@@ -162,14 +166,21 @@ export class MediaStore {
     res.end(req.method === "HEAD" ? undefined : body);
   }
 
-  /** @param {import("node:http").IncomingMessage} req @param {import("node:http").ServerResponse} res */
-  #receive(req, res) {
+  /**
+   * @param {import("node:http").IncomingMessage} req
+   * @param {import("node:http").ServerResponse} res
+   * @param {Parameters<MediaStore["handle"]>[2]} rooms
+   */
+  #receive(req, res, rooms) {
+    const code = String(req.headers["x-room-code"] ?? "");
+    const isHost = () => rooms.isHost(code, req.headers["x-host-token"]);
     const { maxBytes, totalBytes, maxCount } = this.limits;
     const tooLarge = `1件${mb(maxBytes)}までです。小さくしてからアップロードしてください。`;
     const full = `素材の合計が上限（${mb(totalBytes)}）を超えます。不要な素材を削除してください。`;
     const declared = Number(req.headers["content-length"] ?? 0);
 
     if (!isSameOrigin(req)) return this.#reject(req, res, 403, "この画面からはアップロードできません。");
+    if (!isHost()) return this.#reject(req, res, 403, "素材を登録できるのは、部屋を作った端末だけです。");
     if (this.assets.size + this.receiving >= maxCount) {
       return this.#reject(req, res, 409, `素材は${maxCount}件までです。不要な素材を削除してください。`);
     }
@@ -215,12 +226,14 @@ export class MediaStore {
     });
     req.on("end", () => {
       if (!format) checkFormat();
+      // 受信中に部屋が閉じたら、次の部屋に残さない
+      if (!isHost()) abort(403, "部屋が閉じられたため、登録できませんでした。");
       if (!format || !finish(true)) return;
       const id = randomBytes(16).toString("hex");
       const data = Buffer.concat(chunks, received);
       this.assets.set(id, { id, name: fileName(req.headers["x-file-name"]), ...format, data });
       this.#reply(res, 201, { success: true, id, kind: format.kind });
-      this.onChange();
+      rooms.update(code);
     });
     // 途中で切れた場合。正常に終わった後にも呼ばれるが、その時は何もしない
     req.on("close", () => finish());

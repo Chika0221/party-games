@@ -11,6 +11,7 @@ const FORMAT_KEYS = Object.keys(FORMATS) as Format[];
 const kindsOf = (format: Format): readonly string[] => FORMATS[format].kinds;
 
 interface QuestionManagerProps {
+  code: string;
   currentQuestionText: string;
   currentAnswerText: string;
   currentShowAnswer: boolean;
@@ -22,7 +23,7 @@ interface QuestionManagerProps {
 }
 
 export function QuestionManager({
-  currentQuestionText, currentAnswerText, currentShowAnswer, currentFormat, media, boards, assets, send,
+  code, currentQuestionText, currentAnswerText, currentShowAnswer, currentFormat, media, boards, assets, send,
 }: QuestionManagerProps) {
   const currentMedia = media?.ref ?? "";
   const [questionInput, setQuestionInput] = useState(currentQuestionText);
@@ -159,7 +160,7 @@ export function QuestionManager({
     <div className="bg-white p-6 rounded-xl shadow-md border border-stone-200 mt-8">
       <h2 className="text-xl font-bold mb-4">問題・解答管理</h2>
 
-      {media && <MediaControls format={currentFormat} media={media} boards={boards} send={send} />}
+      {media && <MediaControls format={currentFormat} media={media} missing={isMissing(media.ref)} boards={boards} send={send} />}
 
       <div className="mb-4">
         <label htmlFor="format" className="block text-sm font-bold text-stone-700 mb-1">形式</label>
@@ -259,7 +260,7 @@ export function QuestionManager({
         入力した問題をリストに追加
       </button>
 
-      <MediaLibrary assets={assets} onUploaded={handleUploaded} send={send} />
+      <MediaLibrary code={code} assets={assets} onUploaded={handleUploaded} send={send} />
 
       <hr className="my-6 border-stone-200" />
 

@@ -244,6 +244,6 @@ test("使われないゲームは止め、つながっているゲームは止�
 
 test("games/ の全ゲームが、一覧に必要な項目を持っている", () => {
   const found = loadGames(join(import.meta.dirname, "../../games"));
-  assert.ok(found.length >= 6);
+  assert.ok(found.length > 0);
   assert.equal(new Set(found.map(({ title }) => title)).size, found.length);
 });

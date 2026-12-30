@@ -38,6 +38,8 @@ data/                   部屋の保存先。コミットしない
 
 画面の移動には、party-kit の `navigate("/admin?room=…")` と `<Link href>` を使う。`/ゲーム名` は自動で付き、読み込み直しは起きない。今の画面は `usePage()` で分かる。
 
+出題数や回数を司会者が選ぶなら、party-kit の `CountPicker` を使う。決まった数のボタン（`presets`）と、1つずつの増減の両方が出る。見た目は `.btn[aria-pressed="true"]`、`.count-picker`、`.count-presets`、`.count-stepper` に付ける。範囲はサーバーでも確かめる。
+
 ## 3. 画面の役割
 
 | URL | 役割 | 入る条件 |

@@ -208,7 +208,7 @@ test("2つ選び: 小さいほうのかぶらない数で勝負し、2番目は�
 
 test("最後の回は必ず得点2倍で、持ち越しは2倍にしない", () => {
   const room = setup(...ABCD);
-  room.host("configure", { totalRounds: 3 });
+  room.host("set_rounds", { totalRounds: 3 });
   room.host("start");
   room.play({ あき: [1], はる: [2] });
   room.next();
@@ -281,7 +281,7 @@ test("参加の決まりと途中参加", () => {
 test("場面に合わない操作と、おかしな値を断る", () => {
   const room = setup(...ABCD);
   assert.throws(() => room.host("skip", {}), { code: "bad_phase" });
-  assert.throws(() => room.host("configure", { totalRounds: 4 }), /選べない/);
+  for (const totalRounds of [0, 31, 2.5, "3", undefined]) assert.throws(() => room.host("set_rounds", { totalRounds }), /回数は1〜30回/);
   assert.throws(() => room.host("configure", { twists: 1 }), /選べない/);
   room.host("start");
   assert.throws(() => room.host("start"), { code: "bad_phase" });
@@ -318,7 +318,8 @@ test("途中で外しても、開票も次の回も止まらない", () => {
 
 test("総合結果の振り返りと、もう一度遊ぶ", () => {
   const room = setup(...ABCD);
-  room.host("configure", { totalRounds: 3, twists: false });
+  room.host("set_rounds", { totalRounds: 3 });
+  room.host("configure", { twists: false });
   room.host("start");
   room.play({ あき: [1], はる: [2], なつ: [2], ふゆ: [2] });
   room.next();
@@ -351,4 +352,17 @@ test("起動し直したら、誰かが戻ってから時間を数え直す", ()
   assert.equal(restoreState(structuredClone(room.state)).paused, false);
   assert.throws(() => restoreState({ phase: "pick" }));
   assert.throws(() => restoreState({ ...structuredClone(room.state), round: null }));
+});
+
+test("回数は途中でも変えられるが、最後の回のあとは変えられない", () => {
+  const room = setup(...ABCD);
+  room.host("start");
+  assert.throws(() => room.host("set_rounds", { totalRounds: 4 }), { code: "bad_phase" });
+  room.play({ あき: [1], はる: [2] });
+  assert.throws(() => room.host("set_rounds", { totalRounds: 1 }), /回数は2〜30回/);
+  room.host("set_rounds", { totalRounds: 2 });
+  room.next();
+  assert.equal(room.state.round.twist, "double");
+  room.play({ あき: [1], はる: [2] });
+  assert.throws(() => room.host("set_rounds", { totalRounds: 5 }), /最後の回/);
 });

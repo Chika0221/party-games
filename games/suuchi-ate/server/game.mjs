@@ -2,7 +2,7 @@
 import { GameError } from "party-kit/server";
 import {
   ANSWER_MS, CATEGORIES, DECIMALS_MAX, EXTEND_MS, HURRY_MS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, NEEDLE_MS,
-  POLL_MIN, POLL_MS, ROUND_CHOICES, TOPIC_MAX, UNIT_MAX, VALUE_MAX,
+  POLL_MIN, POLL_MS, ROUNDS_DEFAULT, ROUNDS_MAX, ROUNDS_MIN, TOPIC_MAX, UNIT_MAX, VALUE_MAX,
 } from "../shared/constants.mjs";
 import { decimalsOf } from "../shared/number.mjs";
 import { QUESTIONS } from "./questions.mjs";
@@ -41,7 +41,7 @@ function parseValue(value, { measure, decimals, negative, percent }) {
 
 const createState = () => ({
   phase: "lobby",
-  total: ROUND_CHOICES[0],
+  total: ROUNDS_DEFAULT,
   categories: CATEGORIES.map(({ id }) => id),
   /** id は端末の公開ID。 */
   players: [],
@@ -187,11 +187,17 @@ const playerActions = {
 };
 
 const hostActions = {
-  settings(state, { total, categories }) {
-    requirePhase(state, "lobby");
-    if (!ROUND_CHOICES.includes(total)) fail("問題の数を選んでください");
-    if (!Array.isArray(categories) || !CATEGORIES.some(({ id }) => categories.includes(id))) fail("分野を1つは選んでください");
+  /** 問題の数。途中でも変えられるが、終わった問題より少なくはできない。 */
+  set_total(state, { total }) {
+    requirePhase(state, ...PICKING);
+    const min = Math.max(ROUNDS_MIN, state.completed + 1);
+    if (!Number.isInteger(total) || total < min || total > ROUNDS_MAX) fail(`問題の数は${min}〜${ROUNDS_MAX}問にしてください`);
     state.total = total;
+  },
+
+  set_categories(state, { categories }) {
+    requirePhase(state, "lobby");
+    if (!Array.isArray(categories) || !CATEGORIES.some(({ id }) => categories.includes(id))) fail("分野を1つは選んでください");
     state.categories = CATEGORIES.map(({ id }) => id).filter((id) => categories.includes(id));
   },
 

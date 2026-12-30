@@ -2,7 +2,7 @@
 import { GameError } from "party-kit/server";
 import {
   FIRST_INTRO_MS, HURRY_MS, INTRO_MS, LIMIT_MAX, LIMIT_MIN, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PICK_MS,
-  RESUME_MS, ROUND_CHOICES, ROUNDS_DEFAULT, SECOND_POINTS, TWISTS, TWO_MAX_PLAYERS, WIN_POINTS,
+  RESUME_MS, ROUNDS_DEFAULT, ROUNDS_MAX, ROUNDS_MIN, SECOND_POINTS, TWISTS, TWO_MAX_PLAYERS, WIN_POINTS,
 } from "../shared/constants.mjs";
 import { makeHighlights } from "./highlights.mjs";
 
@@ -67,7 +67,7 @@ export function pickTwist(state, number, count, random = Math.random) {
   const banned = lastWinNumber(state);
   const usable = ["reverse", "ban", "two"].filter((twist) =>
     twist === "ban" ? banned !== null && banned <= limitFor(count, "ban") : twist !== "two" || count <= TWO_MAX_PLAYERS);
-  // 7回のときと、選べる決まりが少ないときは、いつもの決まりも混ぜる。
+  // 7回以上のときと、選べる決まりが少ないときは、いつもの決まりも混ぜる。
   if (state.totalRounds >= 7 || usable.length < 2) usable.push("normal");
   const used = state.history.slice(1).map((past) => past.twist);
   const fresh = usable.filter((twist) => twist !== used.at(-1));
@@ -242,12 +242,23 @@ const playerActions = {
   },
 };
 
+const isRounds = (value) => Number.isInteger(value) && value >= ROUNDS_MIN && value <= ROUNDS_MAX;
+
 const hostActions = {
-  configure(state, { totalRounds, twists }) {
+  configure(state, { twists }) {
     requirePhase(state, "lobby");
-    const next = { totalRounds: totalRounds ?? state.totalRounds, twists: twists ?? state.twists };
-    if (!ROUND_CHOICES.includes(next.totalRounds) || typeof next.twists !== "boolean") fail("選べない値です");
-    Object.assign(state, next);
+    if (typeof twists !== "boolean") fail("選べない値です");
+    state.twists = twists;
+  },
+
+  /** 途中でも変えられる。最後の回は得点2倍で終わっているので、そのあとは増やせない。 */
+  set_rounds(state, { totalRounds }) {
+    requirePhase(state, "lobby", "result");
+    const done = state.round?.number ?? 0;
+    if (done >= state.totalRounds) fail("最後の回は終わりました");
+    const min = Math.max(ROUNDS_MIN, done + 1);
+    if (!isRounds(totalRounds) || totalRounds < min) fail(`回数は${min}〜${ROUNDS_MAX}回にしてください`);
+    state.totalRounds = totalRounds;
   },
 
   start(state, _payload, context) {
@@ -459,7 +470,7 @@ function restoreState(saved) {
   const ok =
     PHASES.includes(saved?.phase) &&
     isCount(saved.lastPlayerId) && isCount(saved.lastRoundId) && isCount(saved.carry) &&
-    ROUND_CHOICES.includes(saved.totalRounds) && typeof saved.twists === "boolean" &&
+    isRounds(saved.totalRounds) && typeof saved.twists === "boolean" &&
     Array.isArray(saved.players) && saved.players.every((p) => isText(p?.id) && isText(p.deviceId) && isText(p.name) && isCount(p.score)) &&
     Array.isArray(saved.history) && saved.history.every((past) => Object.hasOwn(TWISTS, past?.twist) && isEntries(past.entries)) &&
     (saved.phase === "lobby" ? saved.round === null : isRound(saved.round));

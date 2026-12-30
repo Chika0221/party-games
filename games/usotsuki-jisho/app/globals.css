@@ -32,6 +32,11 @@
   .btn-main { background: var(--color-cover); border-color: var(--color-cover); color: #fff; }
   .btn-danger { background: var(--color-ink); color: #fff; }
   .btn-big { min-height: 60px; font-size: 1.2rem; width: 100%; }
+  .count-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+  .count-label { font-weight: 700; }
+  .count-presets, .count-stepper { display: flex; align-items: center; gap: 0.5rem; }
+  .count-stepper .btn { min-width: 48px; padding-inline: 0; }
+  .count-stepper output { min-width: 3.6em; text-align: center; font-size: 1.15rem; font-weight: 700; }
   .btn:not(:disabled):active, .choice:not(:disabled):active { transform: scale(0.98); }
   .field { width: 100%; min-height: 48px; padding: 0.4em 0.7em; border: 2px solid var(--color-soft); border-radius: 4px; background: #fff; font-size: 1rem; }
   .box { background: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 4px; padding: 1rem; }

@@ -31,7 +31,8 @@ function setup(...names) {
 
 test("始めから総合結果、もう一度遊ぶまで。最終問題は2倍", () => {
   const room = setup("あき", "はる", "なつ");
-  room.host("settings", { total: 5, categories: ["body"] });
+  room.host("set_total", { total: 5 });
+  room.host("set_categories", { categories: ["body"] });
   for (let i = 1; i <= 5; i++) {
     room.host("next", { custom: CUSTOM });
     assert.equal(room.state.round.isFinal, i === 5);
@@ -178,7 +179,8 @@ test("外した人の答えは残らず、残りが全員答えていれば締�
 
 test("おまかせは繰り返さず、分野を均等に選び、使い切ったら知らせる", () => {
   const room = setup("あき", "はる", "なつ");
-  room.host("settings", { total: 10, categories: ["nature", "food", "body"] });
+  room.host("set_total", { total: 10 });
+  room.host("set_categories", { categories: ["nature", "food", "body"] });
   const seen = [];
   const skipAll = () => {
     room.host("next");
@@ -198,8 +200,8 @@ test("おかしな入力と、場面に合わない操作を断る", () => {
   assert.throws(() => setup("あき").host("next"), /2人以上/);
   const room = setup("あき", "はる");
   assert.throws(() => room.host("reveal"), { code: "bad_phase" });
-  assert.throws(() => room.host("settings", { total: 6, categories: ["body"] }), /問題の数/);
-  assert.throws(() => room.host("settings", { total: 5, categories: ["x"] }), /分野/);
+  for (const total of [0, 31, 2.5, "5", undefined]) assert.throws(() => room.host("set_total", { total }), /問題の数は1〜30問/);
+  assert.throws(() => room.host("set_categories", { categories: ["x"] }), /分野/);
   assert.throws(() => room.host("next", { questionId: "x" }), /見つかりません/);
   for (const bad of [{ text: " " }, { answer: "5" }, { answer: NaN }, { answer: 1.23456 }, { measure: "x" }, { measure: "ratio", answer: 0 }, { unit: "あ".repeat(9) }]) {
     assert.throws(() => room.host("next", { custom: { ...CUSTOM, ...bad } }), { code: "bad_request" });
@@ -236,4 +238,17 @@ test("内蔵の問題の形", () => {
     if (q.measure === "ratio") assert.ok(q.answer > 0, q.id);
     assert.equal(q.negative, q.answer < 0, q.id);
   }
+});
+
+test("問題の数は途中でも変えられ、終わった問題より少なくはできない", () => {
+  const room = setup("あき", "はる");
+  room.host("next", { custom: CUSTOM });
+  assert.throws(() => room.host("set_total", { total: 4 }), { code: "bad_phase" });
+  room.host("close");
+  room.host("reveal");
+  room.host("ranking");
+  assert.throws(() => room.host("set_total", { total: 1 }), /問題の数は2〜30問/);
+  room.host("set_total", { total: 2 });
+  room.host("next", { custom: CUSTOM });
+  assert.equal(room.state.round.isFinal, true);
 });

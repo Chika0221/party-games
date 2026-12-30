@@ -34,6 +34,11 @@
   .btn[aria-pressed="true"]:not(.choice)::before { content: "✓"; margin-right: 0.3em; }
   .btn-main:not(:disabled) { background: var(--color-ruler); box-shadow: 0 4px 0 var(--color-ink); }
   .btn-big { width: 100%; min-height: 60px; font-size: 1.2rem; }
+  .count-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+  .count-label { font-weight: 700; }
+  .count-presets, .count-stepper { display: flex; align-items: center; gap: 0.5rem; }
+  .count-stepper .btn { min-width: 48px; padding-inline: 0; }
+  .count-stepper output { min-width: 3.6em; text-align: center; font-size: 1.15rem; font-weight: 700; }
   .btn-quiet { border-color: transparent; background: none; text-decoration: underline; }
   .field { width: 100%; margin-top: 6px; min-height: 48px; padding: 0.4em 0.7em; border: 2px solid var(--color-soft); border-radius: 8px; background: #fff; font-size: 1rem; }
   .box { background: #fff; border: 2px solid var(--color-line); border-radius: 12px; padding: 1rem; }

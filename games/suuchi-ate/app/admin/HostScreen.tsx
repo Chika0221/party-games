@@ -1,11 +1,11 @@
-import { withBase } from "party-kit/client";
+import { CountPicker, withBase } from "party-kit/client";
 import { useEffect, useState } from "react";
 import { CategoryTag, MeasureTag } from "@/app/components/Marks";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { useRoom } from "@/app/lib/party";
 import { useRemaining } from "@/app/lib/useRemaining";
 import { useSend } from "@/app/lib/useSend";
-import { CATEGORIES, EXTEND_MS, MIN_PLAYERS, POLL_MIN, ROUND_CHOICES } from "@/shared/constants.mjs";
+import { CATEGORIES, EXTEND_MS, MIN_PLAYERS, POLL_MIN, ROUND_PRESETS, ROUNDS_MAX } from "@/shared/constants.mjs";
 import { formatNumber } from "@/shared/number.mjs";
 import type { Round, Views } from "@/shared/types";
 import { CustomForm } from "./CustomForm";
@@ -60,6 +60,7 @@ function Picking({ view, disabled, send }: Props) {
           {phase === "lobby" ? "おまかせで始める" : "おまかせで次の問題"}
         </button>
         {short && <p>{MIN_PLAYERS}人そろうと始められます。大画面のQRコードから参加してもらってください。</p>}
+        {phase !== "lobby" && <Total view={view} disabled={disabled} send={send} />}
         <details><summary>一覧から選ぶ</summary><QuestionList list={view.list!} players={playerCount} {...pick} /></details>
         <details><summary>自分で問題を作る</summary><CustomForm {...pick} /></details>
         {completed > 0 && (
@@ -72,25 +73,26 @@ function Picking({ view, disabled, send }: Props) {
   );
 }
 
+function Total({ view, disabled, send }: Props) {
+  return (
+    <CountPicker label="問題の数" unit="問" value={view.total} presets={ROUND_PRESETS} min={view.completed + 1} max={ROUNDS_MAX} disabled={disabled} onChange={(total) => void send("set_total", { total })} />
+  );
+}
+
 function Settings({ view, disabled, send }: Props) {
-  const { total, categories } = view;
+  const { categories } = view;
   const toggle = (id: string) => (categories.includes(id) ? categories.filter((c) => c !== id) : [...categories, id]);
   return (
     <section className="box grid gap-3">
       <h2 className="text-xl">遊び方</h2>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="問題の数">
-        <span className="font-bold">問題の数</span>
-        {ROUND_CHOICES.map((count) => (
-          <button key={count} className="btn" aria-pressed={count === total} disabled={disabled} onClick={() => void send("settings", { total: count, categories })}>{count}問</button>
-        ))}
-      </div>
+      <Total view={view} disabled={disabled} send={send} />
       <div className="grid gap-2" role="group" aria-label="おまかせで出す分野">
         <span className="font-bold">おまかせで出す分野</span>
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map(({ id, label, icon }) => {
             const on = categories.includes(id);
             return (
-              <button key={id} className="btn" aria-pressed={on} disabled={disabled || (on && categories.length === 1)} onClick={() => void send("settings", { total, categories: toggle(id) })}>
+              <button key={id} className="btn" aria-pressed={on} disabled={disabled || (on && categories.length === 1)} onClick={() => void send("set_categories", { categories: toggle(id) })}>
                 {icon} {label}
               </button>
             );

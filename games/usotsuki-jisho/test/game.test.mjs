@@ -329,7 +329,7 @@ test("場面に合わない操作、二度押し、おかしな入力を断る",
   assert.throws(() => two.host("start"), /3人そろうと/);
   const room = setup("あき", "はる", "なつ");
   assert.throws(() => room.host("next"), { code: "bad_phase" });
-  assert.throws(() => room.host("set_rounds", { totalRounds: 4 }));
+  for (const totalRounds of [0, 31, 2.5, "3", undefined]) assert.throws(() => room.host("set_rounds", { totalRounds }), /回数は1〜30回/);
   for (const bad of [{ word: "" }, { yomi: null }, { meaning: "。" }, { word: "あ".repeat(WORD_MAX + 1) }]) {
     assert.throws(() => room.host("set_word", { word: "a", yomi: "a", meaning: "a", ...bad }));
   }
@@ -389,4 +389,19 @@ test("内蔵の言葉は40語以上で、長さと数がそろっている", () 
     room.host("skip_word");
   }
   assert.equal(seen.size, WORDS.length);
+});
+
+test("回数は途中でも変えられ、終わった回より少なくはできない", () => {
+  const room = setup("あき", "はる", "なつ");
+  toVoting(room, { あき: "うそ" });
+  room.host("next");
+  assert.throws(() => room.host("set_rounds", { totalRounds: 4 }), { code: "bad_phase" });
+  room.revealAll();
+  room.host("next");
+  assert.equal(room.state.phase, "scores");
+  assert.equal(room.hostView().completed, 1);
+  assert.throws(() => room.host("set_rounds", { totalRounds: 1 }), /回数は2〜30回/);
+  room.host("set_rounds", { totalRounds: 2 });
+  room.begin();
+  assert.equal(room.state.round.isFinal, true);
 });

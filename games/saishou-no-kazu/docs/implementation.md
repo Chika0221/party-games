@@ -130,7 +130,8 @@ export const game = {
 
 | 役割 | `type` | `payload` | 使える場面 |
 | --- | --- | --- | --- |
-| 司会者 | `configure` | `{ totalRounds?, twists? }` | `lobby` |
+| 司会者 | `configure` | `{ twists }` | `lobby` |
+| 司会者 | `set_rounds` | `{ totalRounds }` | `lobby`、最後の回より前の `result` |
 | 司会者 | `start` | なし | `lobby` |
 | 司会者 | `skip` | `{ roundId, phase, opened }`。1つ先へ早送りする。画面が見ていた場面とめくった枚数を送り、もう進んでいたら何もしない | `intro`、`pick`、`reveal` |
 | 司会者 | `openAll` | `{ roundId }` | `reveal` |

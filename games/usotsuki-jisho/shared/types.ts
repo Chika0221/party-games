@@ -43,6 +43,8 @@ export type Gain = { hit: number; fooled: number; same: number; total: number };
 /** 役割ごとに届く内容。 */
 export type Views = {
   host: PublicView & {
+    /** 終わった回の数。 */
+    completed: number;
     players: { id: string; name: string; online: boolean; done: boolean; score: number | null }[];
     /** 次に出す言葉。lobby と scores だけ。 */
     next: null | { word: string; yomi: string; meaning: string };

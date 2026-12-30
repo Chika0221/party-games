@@ -13,8 +13,9 @@ import {
   PICK_MAX,
   POINT_HIT,
   POINT_SAME,
-  ROUND_CHOICES,
   ROUNDS_DEFAULT,
+  ROUNDS_MAX,
+  ROUNDS_MIN,
   VOTING_MS,
   WORD_MAX,
   WRITING_MS,
@@ -266,9 +267,11 @@ const NEXT = {
 };
 
 const hostActions = {
+  /** 途中でも変えられる。終わった回より少なくはできない。 */
   set_rounds(state, { totalRounds }) {
-    requirePhase(state, "lobby");
-    if (!ROUND_CHOICES.includes(totalRounds)) fail("回数を選び直してください");
+    requirePhase(state, "lobby", "scores");
+    const min = Math.max(ROUNDS_MIN, state.completed + 1);
+    if (!Number.isInteger(totalRounds) || totalRounds < min || totalRounds > ROUNDS_MAX) fail(`回数は${min}〜${ROUNDS_MAX}回にしてください`);
     state.totalRounds = totalRounds;
   },
 
@@ -425,6 +428,7 @@ const views = {
     const { word, yomi, meaning } = state.next;
     return {
       ...publicView(state, info),
+      completed: state.completed,
       players: state.players.map(({ id, name, score }) => ({
         id,
         name,

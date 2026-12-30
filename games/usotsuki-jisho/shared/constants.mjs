@@ -8,7 +8,10 @@ export const FAKE_MAX = 40;
 export const WORD_MAX = 12;
 export const YOMI_MAX = 20;
 
-export const ROUND_CHOICES = [3, 5, 7];
+export const ROUNDS_MIN = 1;
+export const ROUNDS_MAX = 30;
+/** 1つ押すだけで決まる数。ほかの数も、増減のボタンで選べる。 */
+export const ROUND_PRESETS = [3, 5, 10];
 export const ROUNDS_DEFAULT = 3;
 
 export const WRITING_MS = 90_000;

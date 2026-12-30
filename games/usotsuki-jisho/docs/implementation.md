@@ -127,7 +127,7 @@ export const game = {
 
 | 役割 | `type` | `payload` | 使える場面 |
 | --- | --- | --- | --- |
-| 司会者 | `set_rounds` | `{ totalRounds }` | `lobby` |
+| 司会者 | `set_rounds` | `{ totalRounds }` | `lobby`、`scores` |
 | 司会者 | `shuffle_word` | なし | `lobby`、`scores` |
 | 司会者 | `set_word` | `{ word, yomi, meaning }` | `lobby`、`scores` |
 | 司会者 | `start` | `{ step }` | `lobby`、`scores` |

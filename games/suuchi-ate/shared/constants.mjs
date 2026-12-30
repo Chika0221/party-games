@@ -7,7 +7,11 @@ export const NAME_MAX = 12;
 export const TOPIC_MAX = 60;
 export const UNIT_MAX = 8;
 
-export const ROUND_CHOICES = [5, 7, 10];
+export const ROUNDS_MIN = 1;
+export const ROUNDS_MAX = 30;
+/** 1つ押すだけで決まる数。ほかの数も、増減のボタンで選べる。 */
+export const ROUND_PRESETS = [3, 5, 10];
+export const ROUNDS_DEFAULT = 5;
 export const ANSWER_MS = 40_000;
 export const POLL_MS = 25_000;
 /** 全員が答えたあとの残り時間。 */

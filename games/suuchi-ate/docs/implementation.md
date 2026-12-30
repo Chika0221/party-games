@@ -129,7 +129,8 @@ export const game = {
 
 | 役割 | `type` | `payload` | 使える場面 |
 | --- | --- | --- | --- |
-| 司会者 | `settings` | `{ total, categories }` | `lobby` |
+| 司会者 | `set_total` | `{ total }` | `lobby`、`ranking`、`void` |
+| 司会者 | `set_categories` | `{ categories }` | `lobby` |
 | 司会者 | `next` | おまかせは `{}`、一覧からは `{ questionId }`、自作は `{ custom: { text, unit, answer, measure } }` | `lobby`、`ranking`、`void` |
 | 司会者 | `close` | なし。締め切る | `poll`、`answering` |
 | 司会者 | `extend` | なし。15秒のばす | `poll`、`answering` |

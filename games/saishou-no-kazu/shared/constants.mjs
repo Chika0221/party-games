@@ -5,7 +5,10 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 60;
 export const NAME_MAX = 12;
 
-export const ROUND_CHOICES = [3, 5, 7];
+export const ROUNDS_MIN = 1;
+export const ROUNDS_MAX = 30;
+/** 1つ押すだけで決まる数。ほかの数も、増減のボタンで選べる。 */
+export const ROUND_PRESETS = [3, 5, 10];
 export const ROUNDS_DEFAULT = 5;
 export const LIMIT_MIN = 5;
 export const LIMIT_MAX = 20;

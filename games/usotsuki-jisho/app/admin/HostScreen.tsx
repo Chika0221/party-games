@@ -1,10 +1,10 @@
-import { withBase } from "party-kit/client";
+import { CountPicker, withBase } from "party-kit/client";
 import { authorLabel, joinNames } from "@/app/components/names";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Timer } from "@/app/components/Timer";
 import { useRoom } from "@/app/lib/party";
 import { useSend, type Send } from "@/app/lib/useSend";
-import { MIN_PLAYERS, OPTIONS_MIN, PICK_MAX, ROUND_CHOICES } from "@/shared/constants.mjs";
+import { MIN_PLAYERS, OPTIONS_MIN, PICK_MAX, ROUND_PRESETS, ROUNDS_MAX } from "@/shared/constants.mjs";
 import type { GroupStatus, Views } from "@/shared/types";
 import { ConfirmButton } from "./ConfirmButton";
 import { WordPicker } from "./WordPicker";
@@ -74,15 +74,8 @@ export function HostScreen({ code }: { code: string }) {
           <p>{text}</p>
           <Timer msLeft={round?.msLeft ?? null} />
         </div>
-        {phase === "lobby" && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="回数">
-            <span className="font-bold">回数</span>
-            {ROUND_CHOICES.map((count) => (
-              <button key={count} className="btn" aria-pressed={view.totalRounds === count} disabled={disabled} onClick={() => void send("set_rounds", { totalRounds: count })}>
-                {count}回
-              </button>
-            ))}
-          </div>
+        {(phase === "lobby" || phase === "scores") && (
+          <CountPicker label="回数" unit="回" value={view.totalRounds} presets={ROUND_PRESETS} min={view.completed + 1} max={ROUNDS_MAX} disabled={disabled} onChange={(totalRounds) => void send("set_rounds", { totalRounds })} />
         )}
         <button className="btn btn-main btn-big host-next" disabled={disabled || blocked} onClick={() => void send(action, { step })}>{button}</button>
         <p className="error" role="alert">{error}</p>

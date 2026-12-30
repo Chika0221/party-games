@@ -1,10 +1,10 @@
-import { withBase } from "party-kit/client";
+import { CountPicker, withBase } from "party-kit/client";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Prize, roundLabel, twistText, twistTitle } from "@/app/components/Rule";
 import { useSecondsLeft } from "@/app/lib/browser";
 import { useRoom } from "@/app/lib/party";
 import { useSend } from "@/app/lib/useSend";
-import { MIN_PLAYERS, ROUND_CHOICES } from "@/shared/constants.mjs";
+import { MIN_PLAYERS, ROUND_PRESETS, ROUNDS_MAX } from "@/shared/constants.mjs";
 import type { Views } from "@/shared/types";
 import { ConfirmButton } from "./ConfirmButton";
 
@@ -67,16 +67,7 @@ function Lobby({ view, disabled, send }: { view: View; disabled: boolean; send: 
     <>
       <h2>{missing > 0 ? `参加者を待っています（あと${missing}人）` : `${view.playerCount}人が参加中`}</h2>
       <p>大画面のQRコードから入ってもらい、そろったら始めます。</p>
-      <fieldset>
-        <legend>回数</legend>
-        <div className="choices">
-          {ROUND_CHOICES.map((count) => (
-            <button key={count} className="btn" aria-pressed={view.totalRounds === count} disabled={disabled} onClick={() => void send("configure", { totalRounds: count })}>
-              {count}回
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <Rounds view={view} disabled={disabled} send={send} />
       <label className="host-check">
         <input type="checkbox" checked={view.twists} disabled={disabled} onChange={(event) => void send("configure", { twists: event.target.checked })} />
         <span>
@@ -86,6 +77,12 @@ function Lobby({ view, disabled, send }: { view: View; disabled: boolean; send: 
       </label>
       <button className="btn btn-main btn-big" disabled={disabled || missing > 0} onClick={() => void send("start")}>始める</button>
     </>
+  );
+}
+
+function Rounds({ view, disabled, send }: { view: View; disabled: boolean; send: Send }) {
+  return (
+    <CountPicker label="回数" unit="回" value={view.totalRounds} presets={ROUND_PRESETS} min={(view.round?.number ?? 0) + 1} max={ROUNDS_MAX} disabled={disabled} onChange={(totalRounds) => void send("set_rounds", { totalRounds })} />
   );
 }
 
@@ -140,6 +137,7 @@ function Step({ view, disabled, send }: { view: View; disabled: boolean; send: S
         {round.isLast
           ? main("総合結果を発表する", () => void send("finish"))
           : main("次の回へ", () => void send("next", { roundId }))}
+        {!round.isLast && <Rounds view={view} disabled={disabled} send={send} />}
         {!round.isLast && <ConfirmButton label="ここで終わる" confirmLabel="総合結果を出して終わる" disabled={disabled} onConfirm={() => void send("finish")} />}
       </>
     );

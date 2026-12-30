@@ -1,0 +1,45 @@
+{
+  "name": "nise-gaka",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "hub": {
+    "title": "ニセ画家をさがせ！",
+    "description": "1人1筆ずつ描いて1枚の絵を作り、お題を知らない「ニセ画家」を見つける",
+    "people": "4〜60人（組に分かれて同時に遊ぶ）",
+    "server": "server.mjs",
+    "links": [
+      {
+        "label": "部屋を作る・参加する",
+        "path": "/"
+      }
+    ]
+  },
+  "scripts": {
+    "dev": "node server.mjs",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server.mjs",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "party-kit": "*",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^7",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vite": "^8"
+  }
+}

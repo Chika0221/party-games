@@ -19,6 +19,7 @@
 | [attack25](games/attack25) | アタック25形式の早押しクイズ | party-kit | あり |
 | [nannin-yes](games/nannin-yes) | なんにんイエス？ YES の人数を当てる | party-kit | あり |
 | [ishin-panel](games/ishin-panel) | 以心伝心パネル。味方とそろえる陣取り | party-kit | あり |
+| [word-wolf](games/word-wolf) | ワードウルフ。1人だけ違う言葉を持つ「ウルフ」を会話で見つける | party-kit | あり |
 | [oogiri-live](games/oogiri-live) | AIのふり大喜利 | 独自の通信 | あり |
 
 どのゲームも React + Vite の画面と、Node.js + Socket.IO のサーバーでできていて、入り方も同じです。遊び方は各ゲームの README か `docs/specification.md` にあります。

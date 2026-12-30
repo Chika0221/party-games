@@ -24,6 +24,7 @@
 | [shosuha](games/shosuha) | 少数派サバイバル。2択で少ない側だけが生き残る | party-kit | あり |
 | [tsunahiki](games/tsunahiki) | オーエス！綱引き。掛け声に合わせて連打し、赤組と白組で引き合う | party-kit | あり |
 | [mini-games](games/mini-games) | 30秒ゲーセン。短いミニゲーム6種目の合計点で競う | party-kit | あり |
+| [suuchi-ate](games/suuchi-ate) | だいたいクイズ。答えが数になる問題に、勘で近い数を答える | party-kit | あり |
 | [oogiri-live](games/oogiri-live) | AIのふり大喜利 | 独自の通信 | あり |
 
 どのゲームも React + Vite の画面と、Node.js + Socket.IO のサーバーでできていて、入り方も同じです。遊び方は各ゲームの README か `docs/specification.md` にあります。

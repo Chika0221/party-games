@@ -9,6 +9,7 @@ import { QuestionForm } from '../components/QuestionForm.tsx'
 import { RoomGate } from '../components/RoomGate.tsx'
 import { Button } from '../components/ui/button.tsx'
 import { checkRoom, isRoomLost, useRoomConnection, type SendRequest } from '../lib/connection.ts'
+import { followParty } from '../lib/next.ts'
 import { loadToken, removeToken, saveToken } from '../lib/tokens.ts'
 import { AnswerForm } from './participant/AnswerForm.tsx'
 import { LikeButton } from './participant/LikeButton.tsx'
@@ -35,17 +36,29 @@ export function ParticipantPage({ code }: { code: string }) {
 /** 名前を入れて参加する。部屋がなければ、名前を聞く前に知らせる */
 function JoinPage({ code, onJoined }: { code: string; onJoined: (token: string) => void }) {
   const [state, setState] = useState<'checking' | 'open' | 'lost'>('checking')
+  const [unreachable, setUnreachable] = useState(false)
 
   useEffect(() => {
     let current = true
     void checkRoom(code).then((result) => {
       // つながらないときは入力欄を出し、参加するときにもう一度試す
-      if (current) setState(!result.ok && result.error === 'room_not_found' ? 'lost' : 'open')
+      if (!current) return
+      setState(!result.ok && result.error === 'room_not_found' ? 'lost' : 'open')
+      if (!result.ok && result.error === 'unreachable') setUnreachable(true)
     })
     return () => {
       current = false
     }
   }, [code])
+
+  // この画面は接続を保たないので、部屋がないか、つながらなかったときに次の部屋を聞き始める
+  useEffect(() => {
+    if (state !== 'lost' && !unreachable) return
+    const follower = followParty('player', code)
+    if (state === 'lost') follower?.gone()
+    else follower?.offline()
+    return () => follower?.stop()
+  }, [state, unreachable, code])
 
   if (state === 'lost') return <RoomGate page="player" code={code} />
   if (state === 'checking') {
@@ -57,11 +70,12 @@ function JoinPage({ code, onJoined }: { code: string; onJoined: (token: string) 
   }
   return (
     <Page>
+      <ConnectionBanner online={!unreachable} />
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold">AIのふり大喜利に参加する</h1>
         <p>部屋コード: {code}</p>
       </header>
-      <NameForm code={code} onJoined={onJoined} onRoomLost={() => setState('lost')} />
+      <NameForm code={code} onJoined={onJoined} onRoomLost={() => setState('lost')} onUnreachable={() => setUnreachable(true)} />
     </Page>
   )
 }

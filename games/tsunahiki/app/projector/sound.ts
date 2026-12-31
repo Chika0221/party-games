@@ -1,85 +1,22 @@
+import { createSound } from "party-kit/client";
 import type { Leg } from "@/shared/types";
 
-/** 太鼓と笛を、その場で合成して鳴らす。音のファイルは使わない。 */
-export type Sound = ReturnType<typeof createSound>;
+/** 大画面だけで鳴らす効果音。素材の出どころは public/audio/CREDITS.md。大きさは、素材ごとの差をならした値。 */
+export const sound = createSound("tsunahiki", {
+  /** 掛け声の「オー」 */
+  tap: { src: "/audio/drum-japanese-kaka1.mp3", volume: 0.6 },
+  /** 秒読みと、掛け声の「エス！」 */
+  taiko: { src: "/audio/drum-japanese1.mp3", volume: 1, length: 0.9 },
+  /** 1本の始まりと終わり */
+  whistle: { src: "/audio/police-whistle1.mp3", volume: 0.4 },
+  /** ふんばれ */
+  trill: { src: "/audio/police-whistle2.mp3", volume: 0.35 },
+  /** 1本取ったとき。終わりの笛と重ねない */
+  win: { src: "/audio/levelup1.mp3", volume: 0.8, delay: 0.4 },
+  /** 優勝 */
+  champion: { src: "/audio/trumpet1.mp3", volume: 0.8, delay: 0.4 },
+});
 export type Hit = { at: number; kind: "tap" | "taiko" | "whistle" | "trill" };
-
-export function createSound() {
-  const context = new AudioContext();
-  void context.resume();
-  const master = new DynamicsCompressorNode(context, { threshold: -14, ratio: 6 });
-  master.connect(context.destination);
-
-  /** 音の高さが下がる太鼓の胴と、短い革の音。 */
-  function drum(at: number, power: number) {
-    const body = new OscillatorNode(context, { frequency: 160 });
-    const gain = new GainNode(context, { gain: 0 });
-    body.frequency.setValueAtTime(170, at);
-    body.frequency.exponentialRampToValueAtTime(58, at + 0.16);
-    gain.gain.setValueAtTime(power, at);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
-    body.connect(gain).connect(master);
-    body.start(at);
-    body.stop(at + 0.5);
-
-    const skin = new OscillatorNode(context, { type: "triangle", frequency: 420 });
-    const snap = new GainNode(context, { gain: 0 });
-    snap.gain.setValueAtTime(power * 0.5, at);
-    snap.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-    skin.connect(snap).connect(master);
-    skin.start(at);
-    skin.stop(at + 0.06);
-  }
-
-  /** 高い音を細かく揺らした笛。 */
-  function whistle(at: number, seconds: number) {
-    const tone = new OscillatorNode(context, { type: "square", frequency: 2350 });
-    const wobble = new OscillatorNode(context, { frequency: 32 });
-    const depth = new GainNode(context, { gain: 130 });
-    const filter = new BiquadFilterNode(context, { type: "bandpass", frequency: 2400, Q: 4 });
-    const gain = new GainNode(context, { gain: 0 });
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.22, at + 0.02);
-    gain.gain.setValueAtTime(0.22, at + seconds - 0.05);
-    gain.gain.linearRampToValueAtTime(0, at + seconds);
-    wobble.connect(depth).connect(tone.frequency);
-    tone.connect(filter).connect(gain).connect(master);
-    for (const node of [tone, wobble]) {
-      node.start(at);
-      node.stop(at + seconds);
-    }
-  }
-
-  function note(at: number, frequency: number, seconds: number) {
-    const tone = new OscillatorNode(context, { type: "sawtooth", frequency });
-    const filter = new BiquadFilterNode(context, { type: "lowpass", frequency: 1800 });
-    const gain = new GainNode(context, { gain: 0 });
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.16, at + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + seconds);
-    tone.connect(filter).connect(gain).connect(master);
-    tone.start(at);
-    tone.stop(at + seconds);
-  }
-
-  return {
-    /** @param delay いまから何秒後か */
-    hit(kind: Hit["kind"], delay = 0) {
-      const at = context.currentTime + Math.max(0, delay);
-      if (kind === "tap") drum(at, 0.35);
-      if (kind === "taiko") drum(at, 1);
-      if (kind === "whistle") whistle(at, 0.7);
-      if (kind === "trill") for (const i of [0, 1, 2]) whistle(at + i * 0.18, 0.13);
-    },
-    /** 1本取ったときと、優勝したときの短い節。 */
-    fanfare(long: boolean) {
-      const start = context.currentTime + 0.4;
-      const notes = long ? [392, 523, 659, 784, 659, 784, 1047] : [523, 659, 784, 1047];
-      notes.forEach((frequency, i) => note(start + i * 0.15, frequency, i === notes.length - 1 ? 1 : 0.24));
-    },
-    close: () => void context.close(),
-  };
-}
 
 /** 1本の間に鳴らす音の予定。 */
 export function hitsOf({ beats, braces, duration }: Leg): Hit[] {

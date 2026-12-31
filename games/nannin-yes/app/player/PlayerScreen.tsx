@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Reply } from "party-kit/client";
+import { rememberedName, rememberName, type Reply } from "party-kit/client";
 import { Check, Logo, Maru } from "@/app/components/Marks";
 import { PLACES } from "@/app/components/places";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
@@ -32,7 +32,7 @@ export function PlayerScreen({ code }: { code: string }) {
 }
 
 function JoinForm({ first, act, onClose }: { first: boolean; act: Act; onClose: () => void }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => first ? rememberedName(NAME_MAX) : "");
   const [generation, setGeneration] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -42,6 +42,8 @@ function JoinForm({ first, act, onClose }: { first: boolean; act: Act; onClose: 
     setBusy(true);
     const reply = await act("join", { name, generation });
     setBusy(false);
+    // 1台で何人も参加できるので、最初の1人の名前だけを次のゲームに引き継ぐ。
+    if (reply.ok && first) rememberName(name);
     if (reply.ok) onClose();
     else setError(reply.message);
   }

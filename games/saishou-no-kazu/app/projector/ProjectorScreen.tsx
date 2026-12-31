@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Qr, playerUrl } from "party-kit/client";
+import { Qr, SoundButton, playerUrl } from "party-kit/client";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { goalOf, Mark, Prize, roundLabel, twistText, twistTitle } from "@/app/components/Rule";
 import { useSecondsLeft } from "@/app/lib/browser";
@@ -8,7 +8,7 @@ import { GAME_TITLE, TWISTS } from "@/shared/constants.mjs";
 import type { Standing, Views } from "@/shared/types";
 import { FitNames } from "./FitNames";
 import { Reveal } from "./Reveal";
-import { enableSound, play, useSoundReady } from "./sound";
+import { play, sound } from "./sound";
 
 type View = Views["projector"];
 
@@ -22,7 +22,6 @@ export function ProjectorScreen({ code }: { code: string }) {
 
 function Stage({ view, code, online }: { view: View; code: string; online: boolean }) {
   const { phase, round, cards } = view;
-  const soundReady = useSoundReady();
   const hasWinner = Boolean(round?.outcome?.winner);
   const lastNumber = round?.last?.number;
   const lastCount = round?.last?.count ?? 0;
@@ -47,7 +46,7 @@ function Stage({ view, code, online }: { view: View; code: string; online: boole
           </p>
         )}
         <div className="stage-side">
-          {!soundReady && <button className="btn sound-on" onClick={enableSound}>音を出す</button>}
+          <SoundButton sound={sound} className="btn sound-on" />
           {phase !== "lobby" && <p>途中参加 <b>{code}</b></p>}
         </div>
       </header>

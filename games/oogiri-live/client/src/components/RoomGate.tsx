@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { normalizeRoomCode, ROOM_CODE_LENGTH } from '../../../shared/rules.ts'
+import { useWaitingText } from '../lib/next.ts'
 import { pageUrl, type PageName } from '../lib/routes.ts'
 import { ErrorText, HomeLink, Notice, Page, TextField } from './layout.tsx'
 import { Button } from './ui/button.tsx'
@@ -37,12 +38,15 @@ export function CodeForm({ page, label }: { page: PageName; label: string }) {
 
 /** 部屋に入れないときの案内。理由と、次にできることを必ず出す */
 export function RoomGate({ page, code, notHost = false }: { page: PageName; code: string; notHost?: boolean }) {
+  const waiting = useWaitingText()
   return (
     <Page>
       {notHost ? (
         <Notice title="この端末では司会者の操作はできません">
           部屋を作ったときと同じ端末・同じブラウザで開いてください。別の部屋の司会をするときは、部屋コードを入力してください。
         </Notice>
+      ) : waiting ? (
+        <Notice title={waiting} />
       ) : code ? (
         <Notice title="部屋が見つかりません">「{code}」の部屋は終了したか、コードが間違っています。</Notice>
       ) : (

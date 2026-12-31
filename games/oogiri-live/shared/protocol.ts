@@ -148,7 +148,7 @@ export interface HostState {
   questions: { id: string; text: string; preset: boolean; author: string | null }[]
   /** 確認中と、結果発表の演出が終わったあとだけ入る。書いた人の名前は結果のときだけ */
   answers?: { id: string; text: string; excluded: boolean; author?: string | null }[]
-  /** screens は開いている大画面の数、audible はそのうち「音を出す」が押されている数 */
+  /** screens は開いている大画面の数、audible はそのうち音を出せる数 */
   sound: SoundSettings & { screens: number; audible: number }
 }
 
@@ -161,6 +161,8 @@ export interface ClientToServerEvents {
   'room:create': (request: object, ack: Ack<{ code: string; token: string }>) => void
   /** 名前を聞く前に、部屋があるかを確かめる。なければ room_not_found */
   'room:check': (request: { code: string }, ack: Ack) => void
+  /** 司会が部屋を作り直したとき、前の部屋の参加者と大画面に room:moved を送る。前の部屋に司会の画面が残っていれば送らない */
+  'room:move': (request: { code: string; token: string }, ack: Ack) => void
   /** 参加者には復帰用のトークンを返す */
   'room:join': (request: JoinRequest, ack: Ack<{ token?: string }>) => void
   'question:post': (request: { text: string }, ack: Ack) => void
@@ -190,4 +192,5 @@ export interface ServerToClientEvents {
   'host:state': (state: HostState) => void
   'like:total': (state: LikeTotal) => void
   'session:end': (reason: SessionEndReason) => void
+  'room:moved': () => void
 }

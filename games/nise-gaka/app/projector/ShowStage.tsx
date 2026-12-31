@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { Fit, Forger, GroupBadge, Name, OUTCOMES, WordText } from "@/app/components/Atelier";
 import { Picture } from "@/app/components/Picture";
-import type { SoundName } from "@/app/lib/sound";
+import { play } from "@/app/lib/sound";
 import type { GroupCard, Round } from "@/shared/types";
 
 const CURTAIN_MS = 1200;
@@ -9,7 +9,7 @@ const BRUSH_MS = 480;
 const DRUM_MS = 1300;
 
 /** 1組の除幕。幕が開き、絵が描いた順に再生され、最後にニセ画家の筆だけが光る。 */
-export function ShowStage({ group, round, count, play }: { group: GroupCard; round: Round; count: number; play: (name: SoundName) => void }) {
+export function ShowStage({ group, round, count }: { group: GroupCard; round: Round; count: number }) {
   const total = group.strokes?.length ?? 0;
   /** 0 は幕、1〜total は再生した筆の数、total + 1 で光る。 */
   const [step, setStep] = useState(() => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? total + 1 : 0));

@@ -1,49 +1,19 @@
-/** 大画面だけで鳴らす効果音。素材は使わず、その場で合成する。 */
-let audio: AudioContext | null = null;
+import { createSound } from "party-kit/client";
 
-/** ブラウザは、画面を一度操作するまで音を止めている。ボタンから呼ぶ。 */
-export function enableSound() {
-  audio ??= new AudioContext();
-  void audio.resume();
-}
+/** 大画面だけで鳴らす効果音。素材の出どころは public/audio/CREDITS.md。大きさは、素材ごとの差をならした値。 */
+export const sound = createSound("usotsuki-jisho", {
+  /** 紙をめくる */
+  page: { src: "/audio/page1.mp3", volume: 1.5, from: 0.13 },
+  /** お題の言葉 */
+  word: { src: "/audio/decision34.mp3", volume: 1.2, delay: 0.3 },
+  /** うその説明の正体。素材が小さいので上げる */
+  lie: { src: "/audio/incorrect2.mp3", volume: 2, from: 0.16, delay: 0.3 },
+  /** 本物の説明の正体 */
+  real: { src: "/audio/correct3.mp3", volume: 1, from: 0.1, delay: 0.3 },
+});
 
-function tone(frequency: number, delay: number, length: number, type: OscillatorType = "triangle") {
-  if (!audio) return;
-  const start = audio.currentTime + delay;
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  oscillator.type = type;
-  oscillator.frequency.value = frequency;
-  gain.gain.setValueAtTime(0.18, start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-  oscillator.connect(gain).connect(audio.destination);
-  oscillator.start(start);
-  oscillator.stop(start + length);
-}
-
-/** 紙をめくる音。 */
-function rustle() {
-  if (!audio) return;
-  const length = 0.28;
-  const buffer = audio.createBuffer(1, audio.sampleRate * length, audio.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / data.length) * 0.35;
-  const source = audio.createBufferSource();
-  const filter = audio.createBiquadFilter();
-  filter.type = "highpass";
-  filter.frequency.value = 1800;
-  source.buffer = buffer;
-  source.connect(filter).connect(audio.destination);
-  source.start();
-}
-
+/** 紙をめくってから、その場面の音を鳴らす。 */
 export function play(name: "word" | "lie" | "real") {
-  if (audio?.state !== "running") return;
-  rustle();
-  if (name === "lie") {
-    tone(196, 0.3, 0.3);
-    tone(147, 0.5, 0.5);
-  }
-  if (name === "real") [523, 659, 784, 1047].forEach((frequency, i) => tone(frequency, 0.3 + i * 0.12, 1.2));
-  if (name === "word") tone(440, 0.3, 0.9, "sine");
+  sound.play("page");
+  sound.play(name);
 }

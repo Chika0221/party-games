@@ -28,7 +28,7 @@ app/App.tsx             URL と画面の対応
 app/Home.tsx            入口。参加する／部屋を作る
 app/admin/              司会者の画面
 app/player/             参加者の画面。PullPad.tsx が「引く」ボタンと、まとめて送る処理
-app/projector/          大画面。Field.tsx が綱と人、Match.tsx が試合中の表示、sound.ts が音の合成
+app/projector/          大画面。Field.tsx が綱と人、Match.tsx が試合中の表示、sound.ts が音の表と予定
 app/components/         部屋に入る前の案内、組の印、合図の流れなど、複数の画面で使うもの
 app/lib/clock.ts        「はじめ！」からの時間と、いまの合図
 app/lib/party.ts        party-kit の通信に、このゲームの名前と型を付けたもの
@@ -94,6 +94,7 @@ export const game = {
 - 参加者のトークンは `enter` で渡す。名前の登録より前なので、登録の返事だけが届かなくても、同じ端末なら続きから戻れる
 - 切断しても参加者は残る。`useRoom` が、つながり直すたびに保存したトークンで入り直す
 - localStorage のキーは `ゲーム名:役割:部屋コード`。ゲーム名は `app/lib/party.ts` で渡す
+- 例外は、全ゲームで同じ値を使う `party-games:party`（司会者の印）と `party-games:name`（参加者の名前）。ハブで次のゲームへ移るときに使う
 - 最後の操作から6時間たった部屋は消える。見ている端末には `room_gone` が届く
 - 司会者は `useRoom` の `closeRoom()` で部屋を閉じられる。見ている端末には `room_gone` が届く
 - `maxRooms` を決めたゲームで上限のときは、誰もつながっていない状態が10分続いた部屋を片付けて場所を空ける。なければ `busy` で断る
@@ -120,9 +121,11 @@ export const game = {
 | 画面→サーバー | `enter` | `{ room, role, token? }`。`role` は `host` / `player` / `projector` | `{ view, token? }`。`token` は参加者だけ |
 | 画面→サーバー | `action` | `{ type, payload }` | なし |
 | 画面→サーバー | `close_room` | `{}`。司会者だけ | なし |
+| 画面→サーバー | `move_room` | `{ room, token }`。作り直す前の部屋のコードと、司会者のトークン | なし |
 | サーバー→画面 | `state` | その役割の `views` の結果 | |
 | サーバー→画面 | `notice` | `{ type, payload }`。`notify` で送った合図 | |
 | サーバー→画面 | `room_gone` | なし | |
+| サーバー→画面 | `room_moved` | なし。司会者が同じゲームで部屋を作り直した | |
 
 このゲームの操作:
 
@@ -223,7 +226,7 @@ Render の無料プラン（0.1 CPU）に近づけるため、`CPUQuota=10%` で
 ## 9. 素材
 
 音声・画像・フォントは、再配布できると確認した素材だけを入れる。リポジトリに入れること自体が再配布になるため、「無料で使える」だけでは足りない。
-同じフォルダに `CREDITS.md` を置き、ファイル名、作者、入手元、ライセンス、改変の内容、確かめた日を書く。このゲームには素材を入れていない。絵は SVG と CSS、音は `app/projector/sound.ts` で合成する。
+同じフォルダに `CREDITS.md` を置き、ファイル名、作者、入手元、ライセンス、改変の内容、確かめた日を書く。効果音は効果音ラボの素材で、`public/audio/CREDITS.md` に書いてある。絵は SVG と CSS。
 
 ## 10. テスト
 

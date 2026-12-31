@@ -1,52 +1,18 @@
-import { useSyncExternalStore } from "react";
+import { createSound } from "party-kit/client";
 
-/** 大画面だけで鳴らす効果音。素材は使わず、その場で合成する。 */
-let audio: AudioContext | null = null;
-const listeners = new Set<() => void>();
-
-const isReady = () => audio?.state === "running";
-
-export function useSoundReady() {
-  return useSyncExternalStore((notify) => {
-    listeners.add(notify);
-    return () => listeners.delete(notify);
-  }, isReady);
-}
-
-/** ブラウザは、画面を一度操作するまで音を止めている。 */
-export function enableSound() {
-  if (!audio) {
-    audio = new AudioContext();
-    audio.onstatechange = () => listeners.forEach((notify) => notify());
-  }
-  void audio.resume();
-}
-
-/** 琴のように、鳴ってから静かに消える音。 */
-function pluck(hz: number, at = 0, length = 0.8, volume = 0.3) {
-  if (!audio) return;
-  const start = audio.currentTime + at;
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  oscillator.type = "triangle";
-  oscillator.frequency.value = hz;
-  gain.gain.setValueAtTime(volume, start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-  oscillator.connect(gain).connect(audio.destination);
-  oscillator.start(start);
-  oscillator.stop(start + length);
-}
-
-const SOUNDS = {
-  notice: () => [294, 392, 440].forEach((hz, i) => pluck(hz, i * 0.13, 1.1)),
-  hurry: () => pluck(587, 0, 0.12, 0.12),
-  empty: () => pluck(180, 0, 0.1, 0.15),
-  clash: () => [110, 104, 78].forEach((hz, i) => pluck(hz, i * 0.05, 0.45, 0.45)),
-  alone: () => [587, 880].forEach((hz, i) => pluck(hz, i * 0.1, 1)),
-  win: () => [294, 392, 440, 587, 784].forEach((hz, i) => pluck(hz, i * 0.12, 1.5)),
-};
-
-/** 鳴らせないときは何もしない（あとからまとめて鳴り出さないようにする）。 */
-export function play(name: keyof typeof SOUNDS) {
-  if (isReady()) SOUNDS[name]();
-}
+/** 大画面だけで鳴らす効果音。素材の出どころは public/audio/CREDITS.md。大きさは、素材ごとの差をならした値。 */
+export const sound = createSound("saishou-no-kazu", {
+  /** 回の予告 */
+  notice: { src: "/audio/koto-glissando1.mp3", volume: 0.7 },
+  /** 残り5秒 */
+  hurry: { src: "/audio/cursor12.mp3", volume: 0.8 },
+  /** めくった札: だれもいない */
+  empty: { src: "/audio/cursor6.mp3", volume: 0.6 },
+  /** めくった札: かぶり。次の札にかからないうちに消す */
+  clash: { src: "/audio/drum-japanese1.mp3", volume: 0.9, length: 1.4 },
+  /** めくった札: ひとりだけ */
+  alone: { src: "/audio/kira1.mp3", volume: 0.75 },
+  /** 勝者と、総合結果 */
+  win: { src: "/audio/levelup1.mp3", volume: 0.8 },
+});
+export const { play } = sound;

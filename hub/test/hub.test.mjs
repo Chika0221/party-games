@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadGames } from "../games.mjs";
+import { Parties } from "../parties.mjs";
 import { createHub } from "../server.mjs";
 import { Supervisor } from "../supervisor.mjs";
 
@@ -41,6 +42,11 @@ async function setup(t, options = {}) {
     open: async (game, replace = "") => (await post(`/_hub/open?game=${game}&replace=${replace}`)).json(),
     end: async (id) => (await post(`/_hub/end?id=${id}`)).json(),
     page: (path) => fetch(base + path, { headers: { accept: "text/html" } }),
+    party: async (key, game, room, headers = {}) => {
+      const response = await post(`/_hub/party?game=${game}&room=${room}`, { origin: base, "x-party-key": key, ...headers });
+      return { code: response.status, ...(await response.json()) };
+    },
+    next: async (game, room) => (await fetch(`${base}/_hub/next?game=${game}&room=${room}`)).json(),
     log: () => { try { return readFileSync(join(temp, "log"), "utf8").trim().split("\n"); } catch { return []; } },
   };
 }
@@ -240,6 +246,96 @@ test("使われないゲームは止め、つながっているゲームは止�
   socket.destroy();
   await until(() => hub.supervisor.list().length === 0);
   await until(() => hub.log().includes("/alpha saved"));
+});
+
+const ALICE = "a".repeat(32);
+const BOB = "b".repeat(32);
+
+test("終わったゲームの部屋から、同じ集まりの次の部屋を答える", async (t) => {
+  const hub = await setup(t);
+  await hub.open("alpha");
+  assert.deepEqual(await hub.party(ALICE, "alpha", "AAAA"), { code: 200, status: "ok", previous: null });
+  assert.equal((await hub.party(BOB, "alpha", "CCCC")).code, 200);
+  assert.deepEqual(await hub.next("alpha", "AAAA"), { known: true, running: true, ended: false, next: null });
+
+  await hub.end(hub.supervisor.list()[0].id);
+  assert.deepEqual(await hub.next("alpha", "AAAA"), { known: true, running: false, ended: true, next: null });
+  await hub.open("beta");
+  assert.deepEqual((await hub.party(ALICE, "beta", "DDDD")).previous, { game: "alpha", room: "AAAA" });
+  assert.deepEqual((await hub.next("alpha", "AAAA")).next, { game: "beta", room: "DDDD" });
+  // 別の集まりと、知らない部屋は巻き込まない。
+  assert.equal((await hub.next("alpha", "CCCC")).next, null);
+  assert.deepEqual(await hub.next("alpha", "EEEE"), { known: false, running: false, ended: false, next: null });
+
+  // 次のゲームが止まっている間は案内しない。聞くだけでは起動もしない。
+  await hub.end(hub.supervisor.list()[0].id);
+  assert.equal((await hub.next("alpha", "AAAA")).next, null);
+  assert.equal(hub.supervisor.list().length, 0);
+
+  // 同じゲームに戻っても、最後の部屋に着き、そこからは動かない。
+  await hub.open("alpha");
+  await hub.party(ALICE, "alpha", "FFFF");
+  assert.deepEqual(await hub.next("alpha", "AAAA"), { known: true, running: true, ended: true, next: { game: "alpha", room: "FFFF" } });
+  assert.deepEqual((await hub.next("beta", "DDDD")).next, { game: "alpha", room: "FFFF" });
+  assert.deepEqual(await hub.next("alpha", "FFFF"), { known: true, running: true, ended: false, next: null });
+});
+
+test("次の部屋を聞いても、ゲームを使っていることにならない", async (t) => {
+  const hub = await setup(t);
+  await hub.open("alpha");
+  await hub.party(ALICE, "alpha", "AAAA");
+  const slot = hub.supervisor.running("alpha");
+  const { lastSeen } = slot;
+  await sleep(20);
+  await hub.next("alpha", "AAAA");
+  assert.deepEqual([slot.lastSeen, slot.sockets, slot.requests], [lastSeen, 0, 0]);
+});
+
+test("部屋の登録は、同じサイトの正しい形だけを受け、ほかの集まりの部屋は奪えない", async (t) => {
+  const hub = await setup(t);
+  assert.equal((await hub.party(ALICE, "alpha", "AAAA")).code, 409, "動いていないゲーム");
+  await hub.open("alpha");
+  assert.equal((await hub.party(ALICE, "alpha", "AAAA")).code, 200);
+  assert.deepEqual(await hub.party(BOB, "alpha", "AAAA"), { code: 409, status: "failed" });
+  for (const [key, game, room, code] of [
+    ["short", "alpha", "CCCC", 400], [ALICE, "alpha", "", 400], [ALICE, "alpha", "cccc", 400], [ALICE, "alpha", "CCCCC", 400],
+    [ALICE, "alpha", "//ev", 400], [ALICE, "nothing", "CCCC", 404], [ALICE, "__proto__", "CCCC", 404],
+  ]) assert.equal((await hub.party(key, game, room)).code, code, `${game}/${room}`);
+  assert.equal((await hub.post("/_hub/party?game=alpha&room=CCCC")).status, 400, "印がない");
+  assert.equal((await fetch(`${hub.base}/_hub/party?game=alpha&room=CCCC`, { headers: { "x-party-key": ALICE } })).status, 405);
+  assert.equal((await hub.party(ALICE, "alpha", "CCCC", { origin: "https://example.com" })).code, 403);
+  assert.equal((await hub.party(ALICE, "alpha", "CCCC", { "sec-fetch-site": "cross-site" })).code, 403);
+  assert.equal((await hub.next("alpha", "CCCC")).known, false);
+});
+
+test("集まりと部屋の数に上限があり、期限が過ぎたら忘れる", () => {
+  let now = 0;
+  const parties = new Parties({ ttlMs: 100, maxParties: 2, maxRooms: 2, now: () => now });
+  const at = (room) => ({ game: "alpha", room });
+  parties.register(ALICE, at("AAAA"), "1");
+  parties.register(ALICE, at("CCCC"), "1");
+  // 送り直しで、古い部屋に戻らない。
+  assert.equal(parties.register(ALICE, at("AAAA"), "1").status, "ok");
+  assert.deepEqual(parties.find(at("AAAA")).next, at("CCCC"));
+  parties.register(ALICE, at("DDDD"), "1");
+  assert.equal(parties.find(at("AAAA")), null, "部屋の上限");
+  assert.deepEqual(parties.find(at("CCCC")).next, at("DDDD"));
+  now = 50;
+  parties.register(BOB, at("EEEE"), "1");
+  parties.register("c".repeat(32), at("FFFF"), "1");
+  assert.equal(parties.find(at("DDDD")), null, "集まりの上限");
+  assert.ok(parties.find(at("EEEE")));
+  now = 150;
+  assert.equal(parties.find(at("EEEE")), null, "期限");
+});
+
+test("終わったゲームのページは、参加者と大画面だけ次の部屋を待つ", async (t) => {
+  const hub = await setup(t);
+  const text = await (await hub.page("/alpha/player?room=AAAA")).text();
+  // 埋め込んだスクリプトが、文として正しいか。
+  new Function(/<script>([\s\S]*)<\/script>/.exec(text)[1]);
+  assert.match(text, /_hub\/next/);
+  assert.deepEqual(hub.log(), []);
 });
 
 test("games/ の全ゲームが、一覧に必要な項目を持っている", () => {

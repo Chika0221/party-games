@@ -24,14 +24,16 @@
 - 切断や再読み込みをしても、同じ端末なら自動で復帰する
 - 部屋は `data/` に保存し、サーバーを起動し直しても続きから遊べる
 - 出題数や回数を決めるゲームは、決まった数のボタンでも、1つずつの増減でも選べるようにする（party-kit の `CountPicker`）
+- 音は大画面だけで、はじめから鳴る設定にする。消音もできるようにする（party-kit の `createSound` と `SoundButton`）
 
 ## 決まり
 
 - 依存はリポジトリの根元で `npm install` する。party-kit と、それを使うゲームは、React を同じ版にそろえる。ずれると React が二重に読み込まれて画面が動かない
 - workspaces のゲームには `package-lock.json` を置かない（根元の1つだけを使う）
 - どのゲームも、単独（`/`）とハブ（`/<ゲーム名>`）の両方で動くようにする。party-kit の `Link`・`navigate`・`playerUrl` 以外で URL を書くところ（`<a href>`、`fetch`、`Audio`、サーバーの経路）には、画面なら `withBase`、サーバーなら `BASE_PATH` を付ける。詳しくは `template/docs/implementation.md` の「ハブで動かす」
-- 同じアドレスに全ゲームが載るので、localStorage と sessionStorage のキーはゲーム名で始める
+- 同じアドレスに全ゲームが載るので、localStorage と sessionStorage のキーはゲーム名で始める。例外は、ハブで次のゲームへ移るために全ゲームで共有する `party-games:party`（司会者の印）と `party-games:name`（参加者の名前）だけ
 - ハブは無料プランの512MBで、1作ずつ動かす前提。GET だけでゲームを起動・停止させない
+- 次の部屋へ移る判断は、party-kit の `client/follow.mjs` と oogiri-live の `client/src/lib/follow.ts` に同じものがある。片方を変えたらもう片方もそろえる
 - party-kit に入れるのは、複数のゲームで実際に使うものだけにする
 - party-kit を変えたら、template と、party-kit を使う全ゲームのテストとビルドを通す。通信やAPIが変わるなら `template/docs/implementation.md` も直す
 - template を変えたら、`npm run new` で仮のゲームを作ってビルドできるか確かめ、仮のゲームは消す
@@ -39,7 +41,7 @@
 ## 公開リポジトリとしての決まり
 
 - 個人のパス、メールアドレス、実際のIPアドレス、合言葉、鍵を、コード・文書・コミット文に書かない
-- 音声・画像・フォントは、再配布できると確認した素材だけを入れ、出どころを同じフォルダの `CREDITS.md` に書く。手本は `games/oogiri-live/client/src/assets/sounds/CREDITS.md`。「無料で使える」だけでは再配布できるとは限らない
+- 音声・画像・フォントは、再配布できると確認した素材だけを入れ、出どころを同じフォルダの `CREDITS.md` に書く。手本は `games/oogiri-live/client/src/assets/sounds/CREDITS.md`。効果音ラボの素材は、加工したものの再配布が禁止なので、元のファイルのまま入れ、`createSound` の表で整える。「無料で使える」だけでは再配布できるとは限らない
 
 ## 確認
 

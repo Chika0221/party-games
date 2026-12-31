@@ -129,6 +129,9 @@ export function messagePage(title, text) {
   return page(title, `<h1>${h(title)}</h1>\n<p>${h(text)}</p>\n<p><a href="/">ゲームの一覧へ</a></p>`);
 }
 
+/** 次の部屋を聞き続ける時間。無料プランのサーバーを、開いたままの画面が起こし続けないようにする。 */
+const FOLLOW_MS = 60 * 60_000;
+
 /** 動いていないゲームのページ。起動を頼み、動いたら読み込み直す。 @param {Game} game */
 export function gamePage(game) {
   return page(game.title, `<h1>${h(game.title)}</h1>
@@ -176,6 +179,36 @@ $("button").addEventListener("click", open);
 if (location.hash === "#open") {
   history.replaceState(null, "", location.pathname + location.search);
   open();
-} else show("このゲームは、いま動いていません。遊んでいた場合は、司会者が終了したか、しばらく使われずに止まりました。", "ゲームを起動する");
+} else {
+  show("このゲームは、いま動いていません。遊んでいた場合は、司会者が終了したか、しばらく使われずに止まりました。", "ゲームを起動する");
+  followParty();
+}
+// 参加者と大画面がゲームの終わったあとに読み込み直しても、次の部屋へ移れるようにする。
+function followParty() {
+  const screen = location.pathname.split("/")[2];
+  const room = new URLSearchParams(location.search).get("room");
+  if (!room || !["player", "projector"].includes(screen)) return;
+  let until = Date.now() + ${FOLLOW_MS};
+  let timer;
+  async function ask() {
+    clearTimeout(timer);
+    if (document.hidden || Date.now() > until) return;
+    try {
+      const query = new URLSearchParams({ game: ${JSON.stringify(game.name)}, room: room.normalize("NFKC").replace(/\\s/g, "").toUpperCase() });
+      const answer = await (await fetch("/_hub/next?" + query, { cache: "no-store" })).json();
+      if (!answer.known) return;
+      if (answer.next) return location.replace("/" + answer.next.game + "/" + screen + "?room=" + answer.next.room);
+      if (answer.running) return location.reload();
+      $("text").textContent = "司会者が次のゲームを準備しています。この画面のままお待ちください。";
+      $("action").hidden = true;
+    } catch {}
+    timer = setTimeout(ask, 5000);
+  }
+  document.addEventListener("visibilitychange", () => {
+    until = Date.now() + ${FOLLOW_MS};
+    ask();
+  });
+  ask();
+}
 </script>`);
 }

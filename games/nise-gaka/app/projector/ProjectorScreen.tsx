@@ -1,4 +1,4 @@
-import { Qr, playerUrl } from "party-kit/client";
+import { playerUrl, Qr, SoundButton } from "party-kit/client";
 import type { CSSProperties, ReactNode } from "react";
 import { Dab, Forger, GroupBadge, Name, OUTCOMES, Palette, WordText } from "@/app/components/Atelier";
 import { Picture } from "@/app/components/Picture";
@@ -8,6 +8,7 @@ import { toTime, useClock } from "@/app/lib/useClock";
 import { GAME_TITLE, LAPS, MIN_PLAYERS } from "@/shared/constants.mjs";
 import type { Clock, GroupCard, Round, Standing, Views } from "@/shared/types";
 import { ShowStage } from "./ShowStage";
+import { sound } from "@/app/lib/sound";
 import { useSounds } from "./useSounds";
 
 /** 組の数 → 横に並べる数。12組でも3段に収める。 */
@@ -214,7 +215,7 @@ const TITLES = {
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
   const clock = useClock(view?.clock ?? null);
-  const sound = useSounds(view?.phase, clock && Math.ceil(clock.leftMs / 1000));
+  useSounds(view?.phase, clock && Math.ceil(clock.leftMs / 1000));
   if (status !== "ready" || !view) return <RoomGate path="/projector" code={code} status={status} />;
 
   const { phase, round, groups } = view;
@@ -225,7 +226,7 @@ export function ProjectorScreen({ code }: { code: string }) {
         <h1>{TITLES[phase]}</h1>
         {phase === "result" && round?.word && <p className="topic">お題<b><WordText word={{ ...round.word, yomi: null }} max={9} /></b></p>}
         {round && phase !== "final" && <p>{round.number}／{view.totalRounds}回{round.custom && phase !== "result" && "（司会者のお題）"}</p>}
-        <button className="sound" onClick={sound.toggle}>{sound.on ? "🔔 音を止める" : "🔕 音を出す"}</button>
+        <SoundButton sound={sound} className="sound" />
         {phase !== "lobby" && phase !== "result" && <p className="small-code">部屋コード <b>{code}</b></p>}
       </header>
       {phase === "lobby" && <Lobby players={view.players} code={code} />}
@@ -235,7 +236,7 @@ export function ProjectorScreen({ code }: { code: string }) {
       {phase === "vote" && clock && <VoteStage clock={clock} groups={groups} />}
       {phase === "guess" && clock && <GuessStage clock={clock} groups={groups} />}
       {phase === "judge" && <div className="waiting"><div className="frame"><Forger /></div><p>ニセ画家は、だれだったのか…</p></div>}
-      {phase === "show" && round && groups[0] && <ShowStage key={groups[0].index} group={groups[0]} round={round} count={view.groupCount} play={sound.play} />}
+      {phase === "show" && round && groups[0] && <ShowStage key={groups[0].index} group={groups[0]} round={round} count={view.groupCount} />}
       {phase === "result" && round && <GalleryStage groups={groups} />}
       {phase === "final" && view.standings && <FinalStage standings={view.standings} />}
     </main>

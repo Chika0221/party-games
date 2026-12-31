@@ -1,4 +1,4 @@
-import { playerUrl, Qr, withBase } from "party-kit/client";
+import { createSound, playerUrl, Qr } from "party-kit/client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PLAYER_COLORS } from "../../shared/rules.mjs";
 import type { MediaStatus } from "../../shared/types";
@@ -14,6 +14,15 @@ import { useRoom } from "../lib/party";
 import "../stage.css";
 
 const EFFECT_MS = 2500;
+const BUZZER = "/audios/quiz-button1.mp3";
+/** 早押しは1つの音の速さを変え、席の色を高さで区別する。素材の出どころは public/audios/CREDITS.md。 */
+const effects = createSound("attack25", {
+  red: { src: BUZZER, rate: 0.8 },
+  green: { src: BUZZER, rate: 0.95 },
+  white: { src: BUZZER, rate: 1.12 },
+  blue: { src: BUZZER, rate: 1.33 },
+  wrong: { src: "/audios/incorrect1.mp3", volume: 1.4 },
+});
 
 export function ProjectorScreen({ code }: { code: string }) {
   const [effect, setEffect] = useState<BoardEffect | null>(null);
@@ -26,7 +35,9 @@ export function ProjectorScreen({ code }: { code: string }) {
   useEffect(() => () => clearTimeout(effectTimer.current), []);
 
   const clip = useRef<HTMLVideoElement>(null);
-  // このページで一度でも音を有効にしたか。再接続した時に、音の担当へ戻るために使う
+  // 映像・音楽も、ブラウザが許すまでは鳴らせない
+  const allowed = effects.useStatus() === "on";
+  // このページで、人が音の担当に選んだか。再接続した時に、音の担当へ戻るために使う
   const soundEnabled = useRef(false);
   const [soundBlocked, setSoundBlocked] = useState(false);
   /** 最後に知らせた素材の状態。再接続した時に、もう一度知らせる */
@@ -34,7 +45,7 @@ export function ProjectorScreen({ code }: { code: string }) {
 
   const { status, online, view, act } = useRoom("projector", code, {
     onNotice: ({ type, payload }) => {
-      if (type === "wrongAnswer") playSound("but.wav");
+      if (type === "wrongAnswer") playSound("wrong");
       if (type === "correctAnswer") showEffect({ kind: "correct", ...(payload as { name: string; color: number }) });
       if (type === "attackChance") showEffect({ kind: "attackChance" });
     },
@@ -42,9 +53,8 @@ export function ProjectorScreen({ code }: { code: string }) {
 
   const sound = view?.sound ?? null;
   // 音の担当が決まっていれば、その画面だけで鳴らす
-  const playSound = (file: string) => {
-    if (sound === "other") return;
-    new Audio(withBase(`/audios/${file}`)).play().catch((e) => console.log("Audio play failed:", e));
+  const playSound = (name: Parameters<typeof effects.play>[0]) => {
+    if (sound !== "other") effects.play(name);
   };
 
   // つなぎ直すと、サーバーからは新しい画面に見える
@@ -56,6 +66,27 @@ export function ProjectorScreen({ code }: { code: string }) {
     if (online) register();
   }, [online]);
 
+  // 音の担当がいなければ、この画面が受け持つ。担当がいるときは奪わない
+  const unowned = online && view !== null && sound === null;
+  useEffect(() => {
+    if (unowned) void act("enableSound");
+  }, [unowned, act]);
+
+  const resumeClip = useEffectEvent(() => {
+    const element = clip.current;
+    if (!element || !soundBlocked || !view?.media?.running) return;
+    const { seq } = view.media;
+    element.play().then(() => {
+      setSoundBlocked(false);
+      report.current = { seq, status: "ready", duration: element.duration };
+      void act("mediaStatus", report.current);
+    }).catch(() => {});
+  });
+  // 止められていた映像・音楽は、画面が操作されて許されたら続ける
+  useEffect(() => {
+    if (allowed) resumeClip();
+  }, [allowed]);
+
   // 最後に見た早押しの番号。null は、まだ状態を受け取っていないことを表す
   const lastBuzzSeq = useRef<number | null>(null);
   const buzzed = view?.buzzed ?? null;
@@ -63,7 +94,8 @@ export function ProjectorScreen({ code }: { code: string }) {
   const onBuzz = useEffectEvent(() => {
     // 新たに早押しされた場合のみ音を鳴らす（画面を開いた時点の解答者では鳴らさない）
     if (buzzed && lastBuzzSeq.current !== null && buzzed.seq !== lastBuzzSeq.current) {
-      playSound(`${COLOR_SOUNDS[buzzed.color]}.wav`);
+      const name = COLOR_SOUNDS[buzzed.color];
+      if (name) playSound(name);
     }
     lastBuzzSeq.current = buzzed?.seq ?? lastBuzzSeq.current ?? 0;
   });
@@ -101,11 +133,12 @@ export function ProjectorScreen({ code }: { code: string }) {
           attackPhase={view.attackPhase}
           format={view.format}
           soundButton={
-            ownsSound && !soundBlocked ? null
+            ownsSound && !(soundBlocked && allowed) ? null
             : sound === "other" ? "この画面で音を出す"
             : "音を有効にする"
           }
           enableSound={enableSound}
+          silent={ownsSound && !allowed}
         />
         <Board board={view.board} erasedPanels={view.erasedPanels} aside={hasQuestion} />
         {inviting && (

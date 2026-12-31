@@ -1,12 +1,12 @@
-import { playerUrl, Qr } from "party-kit/client";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { playerUrl, Qr, SoundButton } from "party-kit/client";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { authorLabel, joinNames } from "@/app/components/names";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Timer } from "@/app/components/Timer";
 import { useRoom } from "@/app/lib/party";
 import { GAME_TITLE } from "@/shared/constants.mjs";
 import type { Option, RankRow, Views } from "@/shared/types";
-import { enableSound, play } from "./sound";
+import { play, sound } from "./sound";
 
 type View = Views["projector"];
 type Round = NonNullable<View["round"]>;
@@ -16,7 +16,6 @@ const RANKING_ROWS = 10;
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
-  const [sound, setSound] = useState(false);
   const { phase, step, round } = view ?? {};
   const lastStep = useRef(step);
   const latest = round?.options?.find(({ id }) => id === round.latest)?.result?.kind;
@@ -35,9 +34,7 @@ export function ProjectorScreen({ code }: { code: string }) {
     <main className="stage" data-phase={view.phase}>
       <OfflineBar online={online} />
       {view.phase === "lobby" ? <Lobby view={view} code={code} /> : <Page view={view} code={code} />}
-      {!sound && (
-        <button className="btn sound-on" onClick={() => { enableSound(); setSound(true); }}>音を出す</button>
-      )}
+      <SoundButton sound={sound} className="btn sound-on" />
     </main>
   );
 }

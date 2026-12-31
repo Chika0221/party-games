@@ -58,7 +58,7 @@ const act = (client, type, payload) => send(client, "action", { type, payload })
 const lastView = (client) => client.received.filter(({ event }) => event === "state").at(-1)?.data;
 async function until(check) {
   for (let i = 0; i < 200; i++) {
-    if (check()) return;
+    if (await check()) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   assert.fail("待っても条件を満たしませんでした");
@@ -109,6 +109,23 @@ test("切断しても状態が残り、同じトークンで復帰する", async
 
   const other = open();
   assert.deepEqual((await send(other, "enter", { room, role: "player" })).view, { mine: 0 });
+});
+
+test("部屋を作り直した知らせは、司会者の画面が残っていない部屋の、参加者と大画面にだけ届く", async () => {
+  const { host, room, token } = await setup();
+  const phone = open();
+  const screen = open();
+  await send(phone, "enter", { room, role: "player" });
+  await send(screen, "enter", { room, role: "projector" });
+  const moved = (client) => client.received.filter(({ event }) => event === "room_moved").length;
+  const next = open();
+  assert.equal((await send(next, "move_room", { room, token: "x" })).code, "not_host");
+  assert.equal((await send(next, "move_room", { room, token })).ok, true);
+  await act(phone, "press");
+  assert.deepEqual([moved(phone), moved(screen)], [0, 0], "司会者がまだいる");
+  host.close();
+  await until(async () => (await send(next, "move_room", { room, token })).ok && moved(phone) > 0);
+  await until(() => moved(screen) > 0);
 });
 
 test("トークンはほかの端末へ送らず、公開IDでは復帰できない", async () => {

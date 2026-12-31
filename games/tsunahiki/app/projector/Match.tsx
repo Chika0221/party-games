@@ -5,7 +5,7 @@ import { useCue, useElapsed, useSecondsLeft, type Cue } from "@/app/lib/clock";
 import { TEAMS } from "@/shared/constants.mjs";
 import type { Leg, PerTeam, Views } from "@/shared/types";
 import { Field } from "./Field";
-import { hitsOf, type Sound } from "./sound";
+import { hitsOf, sound } from "./sound";
 
 const CALLS: Record<Cue["kind"], { main: string; sub: string }> = {
   wait: { main: "", sub: "" },
@@ -18,31 +18,30 @@ const CALLS: Record<Cue["kind"], { main: string; sub: string }> = {
 };
 
 /** 予定の音を、少し先の分まで順に予約する。画面の描画が遅れても、拍がずれない。 */
-function useMatchSound(leg: Leg, elapsed: () => number, sound: Sound | null) {
+function useMatchSound(leg: Leg, elapsed: () => number) {
   useEffect(() => {
-    if (!sound) return;
-    // 音を出した時点より前の分は鳴らさない。
+    // 開いた時点より前の分は鳴らさない。
     let from = Math.max(-3100, elapsed());
     const hits = hitsOf(leg);
     const timer = setInterval(() => {
       const now = elapsed();
       const until = now + 150;
-      for (const { at, kind } of hits) if (at > from && at <= until) sound.hit(kind, (at - now) / 1000);
+      for (const { at, kind } of hits) if (at > from && at <= until) sound.play(kind, (at - now) / 1000);
       from = Math.max(from, until);
     }, 50);
     return () => clearInterval(timer);
     // leg は毎秒何度も届く。同じ1本の予定は変わらないので、id が変わったときだけ予約し直す。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leg.id, elapsed, sound]);
+  }, [leg.id, elapsed]);
 }
 
-export function Match({ view, leg, counts, sound }: {
-  view: Views["projector"]; leg: Leg; counts: PerTeam<number>; sound: Sound | null;
+export function Match({ view, leg, counts }: {
+  view: Views["projector"]; leg: Leg; counts: PerTeam<number>;
 }) {
   const elapsed = useElapsed(leg);
   const cue = useCue(leg, elapsed);
   const left = useSecondsLeft(leg, elapsed);
-  useMatchSound(leg, elapsed, sound);
+  useMatchSound(leg, elapsed);
   const call = CALLS[cue.kind];
   const title = leg.kind === "practice" ? "練習（綱は動きません）" : leg.overtime ? "延長戦！" : view.target === 1 ? "一本勝負" : `${view.legNo}本目`;
   return (

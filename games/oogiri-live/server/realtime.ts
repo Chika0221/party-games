@@ -201,6 +201,16 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
     return code && store.get(code) ? { ok: true } : fail('room_not_found')
   }
 
+  function announceMove(request: Record<string, unknown>): Result {
+    const code = normalizeRoomCode(request.code)
+    const room = code && store.get(code)
+    if (!room) return fail('room_not_found')
+    if (request.token !== room.hostToken) return fail('invalid_token')
+    // 司会の画面が残っていれば、まだ続けているかもしれない
+    if (!room.hostConnectionId) io.to([channel(room, 'participant'), channel(room, 'screen')]).emit('room:moved')
+    return { ok: true }
+  }
+
   function join(socket: AppSocket, request: Record<string, unknown>): Result<{ token?: string }> {
     const { role, name, token } = request
     if (socket.data.session) return fail('invalid_request')
@@ -310,6 +320,7 @@ export function attachRealtime(httpServer: HttpServer, options: RealtimeOptions 
 
     handle('room:create', () => create(socket))
     handle('room:check', checkRoom)
+    handle('room:move', announceMove)
     handle('room:join', (request) => join(socket, request))
     const handleHost = (event: keyof ClientToServerEvents, action: (room: Room, request: Record<string, unknown>) => Result) =>
       handle(event, (request) => asHost(socket, (room) => action(room, request)))

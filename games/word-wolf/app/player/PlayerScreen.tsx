@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { GroupBadge, Notice, OutcomeLabel, WordText } from "@/app/components/Night";
 import { Prompt } from "@/app/components/Prompt";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
@@ -15,7 +16,7 @@ type Me = NonNullable<View["me"]>;
 type Round = NonNullable<View["round"]>;
 
 function JoinForm({ disabled, send }: { disabled: boolean; send: Send }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form
       className="box"

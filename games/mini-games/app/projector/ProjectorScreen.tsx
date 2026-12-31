@@ -1,4 +1,4 @@
-import { playerUrl, Qr, withBase } from "party-kit/client";
+import { playerUrl, Qr, SoundButton, withBase } from "party-kit/client";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Check } from "@/app/components/Check";
 import { Countdown } from "@/app/components/Countdown";
@@ -9,7 +9,7 @@ import { EVENT_IDS, screenOf, textOf } from "@/app/events";
 import { useLeft } from "@/app/lib/clock";
 import { useRoom } from "@/app/lib/party";
 import type { EventInfo, Phase, Ranked, Result, Views } from "@/shared/types";
-import { enableSound, play, useSoundReady } from "./sound";
+import { play, sound } from "./sound";
 import { Spread } from "./Spread";
 
 type View = Views["projector"];
@@ -30,8 +30,8 @@ function useSounds(view: View | null) {
     last.current = { phase, done };
     if (!before) return;
     if (before.phase !== phase) {
-      const sound = PHASE_SOUND[phase];
-      if (sound) play(sound);
+      const name = PHASE_SOUND[phase];
+      if (name) play(name);
       if (phase !== "countdown") return;
       play("tick");
       const timers = [1000, 2000].map((ms) => setTimeout(() => play("tick"), ms));
@@ -55,18 +55,13 @@ export function ProjectorScreen({ code }: { code: string }) {
           <Logo />
           {event && <p>第{event.number}種目 / {event.total}</p>}
           {event?.double && phase !== "standings" && <p><strong>得点2倍</strong></p>}
-          <SoundButton />
+          <SoundButton sound={sound} className="btn sound-on" />
           <p className="stage-code">参加コード <b>{code}</b></p>
         </header>
       )}
       <Scene view={view} code={code} />
     </main>
   );
-}
-
-function SoundButton() {
-  if (useSoundReady()) return null;
-  return <button className="btn sound-on" onClick={enableSound}>音を出す</button>;
 }
 
 function Scene({ view, code }: { view: View; code: string }) {
@@ -86,7 +81,7 @@ function Lobby({ view, code }: { view: View; code: string }) {
   return (
     <section className="lobby">
       <div className="lobby-title">
-        <div><Logo as="h1" /><SoundButton /></div>
+        <div><Logo as="h1" /><SoundButton sound={sound} className="btn sound-on" /></div>
         <ul>{EVENT_IDS.map((id) => <li key={id}><Mark id={id} />{textOf({ id, shade: view.shade }).title}</li>)}</ul>
       </div>
       <div className="lobby-join">

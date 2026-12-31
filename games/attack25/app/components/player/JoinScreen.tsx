@@ -1,4 +1,5 @@
 import React from "react";
+import { useWaitingText } from "party-kit/client";
 import { NAME_MAX } from "../../../shared/rules.mjs";
 
 interface JoinScreenProps {
@@ -10,6 +11,7 @@ interface JoinScreenProps {
 }
 
 export function JoinScreen({ name, setName, joinGame, connected, notice }: JoinScreenProps) {
+  const waiting = useWaitingText();
   return (
     <div className="studio min-h-dvh flex items-center justify-center p-4">
       <div className="card">
@@ -30,6 +32,7 @@ export function JoinScreen({ name, setName, joinGame, connected, notice }: JoinS
         >
           {connected ? "参加する" : "再接続中..."}
         </button>
+        {waiting && <p role="status" className="mt-6 text-center font-bold">{waiting}</p>}
         {notice && (
           <p role="alert" className="mt-6 text-center font-bold text-red-700">{notice}</p>
         )}

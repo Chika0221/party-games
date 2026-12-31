@@ -1,5 +1,6 @@
 import { CheckCircle2, ChevronRight, Send, Smartphone, User } from "lucide-react";
 import { useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { ErrorText, OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { useRoom } from "@/app/lib/party";
 import { useSend } from "@/app/lib/useSend";
@@ -10,7 +11,7 @@ import { useFaceDown } from "./useFaceDown";
 type SendState = { disabled: boolean; error: string; send: (type: string, payload?: object) => Promise<boolean> };
 
 function JoinForm({ code, disabled, error, send }: SendState & { code: string }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <main className="flex-1 flex flex-col items-center justify-center p-4">
       <form

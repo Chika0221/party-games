@@ -40,6 +40,8 @@ data/                   部屋の保存先。コミットしない
 
 出題数や回数を司会者が選ぶなら、party-kit の `CountPicker` を使う。決まった数のボタン（`presets`）と、1つずつの増減の両方が出る。見た目は `.btn[aria-pressed="true"]`、`.count-picker`、`.count-presets`、`.count-stepper` に付ける。範囲はサーバーでも確かめる。
 
+大画面で音を鳴らすなら、party-kit の `createSound("ゲーム名", { 場面: { src: "/audio/ファイル.mp3" } })` を使う。はじめから鳴る設定になり、ブラウザに止められたときは、画面への最初の操作で鳴り始める。大画面に `<SoundButton sound={sound} className="btn" />` を置き、場面が変わったところで `sound.play("場面")` を呼ぶ。返り値で止められる。素材は `public/audio/` に加工せずに置き、大きさ（`volume`）、鳴らす位置（`from`）、長さ（`length`）、速さ（`rate`）、遅れ（`delay`）は表で決める。ファイルは大画面を開いたときだけ読み込む。例は `games/shosuha/app/projector/sound.ts`。
+
 ## 3. 画面の役割
 
 | URL | 役割 | 入る条件 |
@@ -49,7 +51,9 @@ data/                   部屋の保存先。コミットしない
 | `/player?room=コード` | 参加者 | 部屋コード |
 | `/projector?room=コード` | 大画面 | 部屋コード。操作はできない |
 
-部屋に入れないときは `RoomGate` が理由と次にできることを出す。通信が切れている間は `OfflineBar` を出し、操作のボタンを押せなくする。
+部屋に入れないときは `RoomGate` が理由と次にできることを出す。通信が切れている間は `OfflineBar` を出し、操作のボタンを押せなくする。ハブで動いているときは、どちらも `useWaitingText()` の文（次のゲームの準備中）を優先する。
+
+参加者の名前の欄は、初めの値を `rememberedName(上限)` にする。ハブで前のゲームに使った名前が入る。操作 `join` の `name` は、`useRoom` の `act` が自動で覚える。
 
 ## 4. ゲームの書き方
 
@@ -95,6 +99,7 @@ export const game = {
 - 参加者のトークンは `enter` で渡す。名前の登録より前なので、登録の返事だけが届かなくても、同じ端末なら続きから戻れる
 - 切断しても参加者は残る。`useRoom` が、つながり直すたびに保存したトークンで入り直す
 - localStorage のキーは `ゲーム名:役割:部屋コード`。ゲーム名は `app/lib/party.ts` で渡す
+- 例外は、全ゲームで同じ値を使う `party-games:party`（司会者の印）と `party-games:name`（参加者の名前）。ハブで次のゲームへ移るときに使う
 - 最後の操作から6時間たった部屋は消える。見ている端末には `room_gone` が届く
 - 司会者は `useRoom` の `closeRoom()` で部屋を閉じられる。見ている端末には `room_gone` が届く
 - `maxRooms` を決めたゲームで上限のときは、誰もつながっていない状態が10分続いた部屋を片付けて場所を空ける。なければ `busy` で断る
@@ -119,9 +124,11 @@ export const game = {
 | 画面→サーバー | `enter` | `{ room, role, token? }`。`role` は `host` / `player` / `projector` | `{ view, token? }`。`token` は参加者だけ |
 | 画面→サーバー | `action` | `{ type, payload }` | なし |
 | 画面→サーバー | `close_room` | `{}`。司会者だけ | なし |
+| 画面→サーバー | `move_room` | `{ room, token }`。作り直す前の部屋のコードと、司会者のトークン | なし |
 | サーバー→画面 | `state` | その役割の `views` の結果 | |
 | サーバー→画面 | `notice` | `{ type, payload }`。`notify` で送った合図 | |
 | サーバー→画面 | `room_gone` | なし | |
+| サーバー→画面 | `room_moved` | なし。司会者が同じゲームで部屋を作り直した | |
 
 このゲームの操作:
 
@@ -209,5 +216,17 @@ export const game = {
 
 - ハブ用のビルドでは `BASE_PATH` に `/<フォルダ名>` が入り、結果は `dist-hub` に分かれる。単独のときは空で、`dist` に入る
 - `navigate`、`<Link>`、`playerUrl`、Socket.IO には party-kit が `/<フォルダ名>` を付ける。それ以外の `<a href>`、`fetch`、`new Audio`、`public/` のファイルは `withBase("/…")` で囲む。サーバー側では `process.env.BASE_PATH` を付ける。`handleRequest` に届く `req.url` には付いたままになっている
+- 司会者が次の部屋を作ると、前の部屋の参加者と大画面は自動で移る。`createPartyClient` が受け持つので、ゲーム側で書くことはない（下の「次の部屋への移動」）
 - ハブは一度に1作だけ動かす。ほかのゲームに替わるか終了すると、`SIGTERM` で止まる。部屋は保存されるので、開き直すと続けられる
 - 止まった後は、開いたままの画面が再接続を試みても動き出さない。画面を読み込み直すと、案内のページになる
+
+### 次の部屋への移動
+
+1. `createRoom` は、部屋を作るとハブに `POST /_hub/party?game=…&room=…` を送る。ヘッダー `X-Party-Key` に、司会者のブラウザを表す秘密の印（localStorage の `party-games:party`）を付ける。ハブは印のハッシュだけを、メモリに持つ
+2. 参加者と大画面は、部屋がなくなったか通信が切れたときに、`GET /_hub/next?game=…&room=…` を4秒おきに聞く。答えは `{ known, running, ended, next }`。`next` は、同じ司会者の最後の部屋が、いま動いているゲームにあるときだけ入る
+3. 部屋がなくなったか、ゲームが終わっている（`ended`）ときだけ、`next` へ移る。一時的に通信が切れただけなら移らない
+4. 同じゲームで部屋を作り直したときは通信が切れないので、`create_room` のあとに `move_room` を送る。前の部屋に司会者の画面が残っていなければ、参加者と大画面に `room_moved` が届き、2 と同じように聞いて移る
+
+- ハブに聞くのは1時間まで。画面が裏にある間は聞かず、戻ったらすぐ聞く
+- ハブが覚えておくのは、最後に部屋を作ってから12時間。ハブを起動し直すと忘れ、その前の部屋からは移れない
+- 移る判断は `packages/party-kit/client/follow.mjs`、ハブ側は `hub/parties.mjs`。oogiri-live は `client/src/lib/follow.ts` に写しを持つので、片方を変えたらそろえる

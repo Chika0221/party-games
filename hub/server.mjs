@@ -1,6 +1,7 @@
 /** 入口を1つにまとめる HTTP サーバー。/<ゲーム名>/ 以下を、動いているゲームへ中継する。 */
 import { createServer, request } from "node:http";
 import { gamePage, listPage, messagePage } from "./pages.mjs";
+import { Parties } from "./parties.mjs";
 
 /** @typedef {import("node:http").IncomingMessage} Req */
 /** @typedef {import("node:http").ServerResponse} Res */
@@ -60,8 +61,8 @@ function send(req, res, status, type, body) {
 /** @param {Req} req @param {Res} res @param {number} status @param {object} body */
 const sendJson = (req, res, status, body) => send(req, res, status, "application/json", JSON.stringify(body));
 
-/** @param {{ games: Game[], supervisor: import("./supervisor.mjs").Supervisor }} options */
-export function createHub({ games, supervisor }) {
+/** @param {{ games: Game[], supervisor: import("./supervisor.mjs").Supervisor, parties?: Parties }} options */
+export function createHub({ games, supervisor, parties = new Parties() }) {
   const byName = new Map(games.map((game) => [game.name, game]));
 
   /** @param {string | undefined} url */
@@ -98,10 +99,38 @@ export function createHub({ games, supervisor }) {
     req.pipe(upstream);
   }
 
-  /** 起動と終了。本文は使わない。 @param {Req} req @param {Res} res @param {URL} url */
+  /** 作った部屋を、司会者の集まりの今の部屋にする。印は、記録に残りやすい URL ではなくヘッダーで受け取る。
+   * @param {Req} req @param {Res} res @param {URL} url */
+  function register(req, res, url) {
+    const game = url.searchParams.get("game") ?? "";
+    if (!byName.has(game)) return sendJson(req, res, 404, { status: "failed" });
+    // 部屋は動いているゲームでしか作れない。
+    const slot = supervisor.running(game);
+    if (!slot) return sendJson(req, res, 409, { status: "failed" });
+    const result = parties.register(req.headers["x-party-key"], { game, room: url.searchParams.get("room") ?? "" }, slot.id);
+    if (result.status === "ok") return sendJson(req, res, 200, result);
+    return sendJson(req, res, result.status === "taken" ? 409 : 400, { status: "failed" });
+  }
+
+  /**
+   * 部屋に残った参加者と大画面への答え。ゲームは起動せず、使われているとも数えない。
+   * ended は、部屋を作ったときのゲームが終わったか。next は、動いているゲームにある別の部屋だけを返す。
+   * @param {URL} url
+   */
+  function nextOf(url) {
+    const game = url.searchParams.get("game") ?? "";
+    const found = parties.find({ game, room: url.searchParams.get("room") ?? "" });
+    if (!found) return { known: false, running: false, ended: false, next: null };
+    const slot = supervisor.running(game);
+    const next = found.next && supervisor.running(found.next.game) ? found.next : null;
+    return { known: true, running: slot !== null, ended: slot?.id !== found.run, next };
+  }
+
+  /** 画面からの頼みごと。本文は使わない。 @param {Req} req @param {Res} res @param {URL} url */
   async function control(req, res, url) {
     if (req.method !== "POST") return sendJson(req, res, 405, { status: "failed" });
     if (!isSameOrigin(req)) return sendJson(req, res, 403, { status: "failed" });
+    if (url.pathname === "/_hub/party") return register(req, res, url);
     if (url.pathname === "/_hub/open") {
       const game = byName.get(url.searchParams.get("game") ?? "");
       if (!game) return sendJson(req, res, 404, { status: "failed" });
@@ -121,6 +150,7 @@ export function createHub({ games, supervisor }) {
     if (path === "/favicon.ico") return void res.writeHead(204, { "Cache-Control": "max-age=86400" }).end();
     if (path === "/robots.txt") return send(req, res, 200, "text/plain", "User-agent: *\nDisallow: /\n");
     if (path === "/_hub/running") return sendJson(req, res, 200, supervisor.list());
+    if (path === "/_hub/next") return sendJson(req, res, 200, nextOf(new URL(req.url ?? "", "http://hub")));
     if (path.startsWith("/_hub/")) return void control(req, res, new URL(req.url ?? "", "http://hub"));
     if (path === "/") return send(req, res, 200, "text/html", listPage(games, supervisor.list()));
 

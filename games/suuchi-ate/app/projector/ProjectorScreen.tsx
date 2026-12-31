@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { playerUrl, Qr, withBase } from "party-kit/client";
+import { playerUrl, Qr, SoundButton, withBase } from "party-kit/client";
 import { CategoryTag, Logo, MeasureTag } from "@/app/components/Marks";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { useRoom } from "@/app/lib/party";
@@ -8,7 +8,7 @@ import { ANSWER_MS, POLL_MIN, POLL_MS } from "@/shared/constants.mjs";
 import { formatNumber } from "@/shared/number.mjs";
 import type { Guess, Ranked, Round, Views } from "@/shared/types";
 import { NumberLine } from "./NumberLine";
-import { enableSound, play, useSoundReady } from "./sound";
+import { play, sound } from "./sound";
 
 type View = Views["projector"];
 const RANK_ROWS = 8;
@@ -16,7 +16,6 @@ const PODIUM_NAMES = 3;
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
-  const soundReady = useSoundReady();
   const phase = view?.phase;
   const last = useRef(phase);
   useEffect(() => {
@@ -35,16 +34,14 @@ export function ProjectorScreen({ code }: { code: string }) {
           {view.round && phase !== "final" && <p>第{view.round.number}問<small> / {view.total}</small></p>}
           {view.round?.isFinal && phase !== "final" && <p className="final-flag">最終問題 得点2倍</p>}
           <p className="stage-code">途中参加 <b>{code}</b></p>
-          {!soundReady && <SoundButton />}
+          <SoundButton sound={sound} className="btn sound-on" />
         </header>
       )}
       <Scene view={view} code={code} />
-      {phase === "lobby" && !soundReady && <SoundButton />}
+      {phase === "lobby" && <SoundButton sound={sound} className="btn sound-on" />}
     </main>
   );
 }
-
-const SoundButton = () => <button className="btn sound-on" onClick={enableSound}>音を出す</button>;
 
 /** 長い問題は、小さい文字にして2行に収める。 */
 const lengthOf = (text: string) => ([...text].length > 48 ? "long" : [...text].length > 20 ? "middle" : "short");

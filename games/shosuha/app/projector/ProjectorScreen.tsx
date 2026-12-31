@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Qr, playerUrl, withBase } from "party-kit/client";
+import { Qr, SoundButton, playerUrl, withBase } from "party-kit/client";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Letter, LETTER, Logo, Mark, SIDES } from "@/app/components/Side";
 import { useElapsed, useReducedMotion, useSecondsLeft } from "@/app/lib/browser";
@@ -7,7 +7,7 @@ import { useRoom } from "@/app/lib/party";
 import { MAX_QUESTIONS, MIN_PLAYERS, countStep } from "@/shared/constants.mjs";
 import type { Outcome, Side, Views } from "@/shared/types";
 import { FitTags } from "./FitTags";
-import { enableSound, play, useSoundReady } from "./sound";
+import { play, sound } from "./sound";
 
 type View = Views["projector"];
 type Round = NonNullable<View["round"]>;
@@ -17,7 +17,6 @@ const FALL_MS = 2600;
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
-  const soundReady = useSoundReady();
   if (status !== "ready" || !view) return <RoomGate path="/projector" code={code} status={status} />;
 
   const { phase, round } = view;
@@ -49,7 +48,7 @@ export function ProjectorScreen({ code }: { code: string }) {
           </footer>
         </>
       )}
-      {!soundReady && <button className="btn sound-on" onClick={enableSound}>音を出す</button>}
+      <SoundButton sound={sound} className="btn sound-on" />
     </main>
   );
 }

@@ -123,6 +123,30 @@ async function enabledPlayer(load = async () => new Map(['tick', 'drumroll', 'li
 }
 const plan = (key: string, times: number[], origin = 0): SoundPlan => ({ key, origin, cues: times.map((at) => ({ sound: 'tick', at })) })
 
+test('ブラウザに止められている間は待ち、操作のあとに鳴らせる', async () => {
+  const audio = new FakeAudio()
+  // 操作されるまで、resume の返事が来ないブラウザ
+  let allow = () => {}
+  const allowed = new Promise<void>((resolve) => (allow = resolve))
+  audio.resume = async () => {
+    await allowed
+    audio.state = 'running'
+  }
+  const load = async () => new Map([['tick', {}]]) as any
+  const player = new SoundPlayer({ createContext: () => audio as unknown as AudioContext, load, now: () => audio.ms })
+  const enabled = player.enable()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(player.getStatus(), 'blocked')
+  player.setPlan(plan('a', [0, 1_000]))
+  assert.equal(audio.sources.length, 0)
+  audio.ms = 500
+  allow()
+  player.unlock()
+  await enabled
+  assert.equal(player.getStatus(), 'on')
+  assert.deepEqual(audio.scheduled, [1_000])
+})
+
 test('途中から始まったときは、過ぎた音を鳴らさない', async () => {
   const { audio, player } = await enabledPlayer()
   audio.ms = 5_000

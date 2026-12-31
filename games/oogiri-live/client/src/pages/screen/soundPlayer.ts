@@ -2,7 +2,8 @@
 
 import type { Cue, SoundName, SoundPlan } from './soundPlan.ts'
 
-export type SoundStatus = 'off' | 'loading' | 'on' | 'error'
+/** blocked は、ブラウザが画面への最初の操作を待って、音を止めている状態 */
+export type SoundStatus = 'off' | 'loading' | 'blocked' | 'on' | 'error'
 
 /** 大きさは音どうしのバランス。全体の音量は司会が変える */
 const GAINS: Record<SoundName, number> = {
@@ -73,9 +74,9 @@ export class SoundPlayer {
     for (const listener of this.#listeners) listener()
   }
 
-  /** ブラウザの制限があるので、必ずボタンを押した処理の中から呼ぶ */
+  /** 音を使えるようにする。操作の前に呼ぶとブラウザに止められるので、あとで unlock を呼ぶ */
   async enable() {
-    if (this.status === 'on' || this.status === 'loading') return
+    if (this.status !== 'off' && this.status !== 'error') return
     const attempt = ++this.#attempt
     this.#setStatus('loading')
     try {
@@ -89,19 +90,31 @@ export class SoundPlayer {
         context.addEventListener('statechange', () => this.resync())
       }
       const context = this.#context
-      await context.resume()
+      // 止められている間は、許されるまで返事が来ない。先に音を読み込んでおく
+      const resumed = context.resume()
+      resumed.catch(() => {})
       if (this.#buffers.size === 0) {
         const buffers = await this.#load(context)
         if (buffers.size === 0) throw new Error('効果音を1つも読み込めませんでした')
         this.#buffers = buffers
       }
       if (attempt !== this.#attempt) return
+      if (context.state !== 'running') {
+        this.#setStatus('blocked')
+        await resumed
+        if (attempt !== this.#attempt) return
+      }
       this.#setStatus('on')
       this.resync()
     } catch (error) {
       console.warn('効果音を使えません', error)
       if (attempt === this.#attempt) this.#setStatus('error')
     }
+  }
+
+  /** 画面が操作されたときに、その処理の中から呼ぶ */
+  unlock() {
+    if (this.status === 'loading' || this.status === 'blocked') void this.#context?.resume().catch(() => {})
   }
 
   /** この大画面の音を止める。もう一度 enable を呼ぶと戻る */

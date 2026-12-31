@@ -212,6 +212,24 @@ test('他人のトークンは誰にも配信されない', async () => {
   }
 })
 
+test('部屋を作り直した知らせは、司会の画面が残っていない部屋にだけ届く', async () => {
+  const { code, hostToken, host } = await openRoom()
+  const player = await enter(code, 'はなこ')
+  let moved = 0
+  player.socket.on('room:moved', () => moved++)
+  const next = connect()
+  assert.equal((await send(next, 'room:move', { code, token: 'x' })).error, 'invalid_token')
+  assert.deepEqual(await send(next, 'room:move', { code, token: hostToken }), { ok: true })
+  await send(player, 'question:post', { text: '届いたか' })
+  assert.equal(moved, 0)
+  host.socket.disconnect()
+  for (let i = 0; i < 50 && moved === 0; i++) {
+    await send(next, 'room:move', { code, token: hostToken })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  assert.ok(moved > 0)
+})
+
 test('効果音は司会だけが変えられ、大画面と司会に届く', async () => {
   const { code, host } = await openRoom()
   const screen = connect()

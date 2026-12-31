@@ -83,7 +83,7 @@ npm run dev -w my-game
 名前に使えるのは、英小文字・数字・ハイフンです。できたら、次の順に進めます。
 
 1. `docs/specification.md` に、遊び方、場面の流れ、見せる情報と隠す情報を書く
-2. `shared/constants.mjs` の `GAME_TITLE` と上限、`package.json` の `hub`（一覧に出す題名・説明・人数）を変える
+2. `shared/constants.mjs` の `GAME_TITLE` と上限、`package.json` の `hub`（一覧に出す題名・説明・種類・人数・遊び方）を変える。一覧の絵は `hub.svg` に描く
 3. `shared/types.ts` に、画面へ届く内容の型を書く
 4. `server/game.mjs` に決まりを実装し、`test/game.test.mjs` で確かめる
 5. `app/admin`（司会者）、`app/player`（参加者）、`app/projector`（大画面）を作る

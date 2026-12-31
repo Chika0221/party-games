@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" font-family="'Hiragino Kaku Gothic ProN','Noto Sans JP','Noto Sans CJK JP','Yu Gothic',Meiryo,sans-serif" font-weight="900" text-anchor="middle">
+<path fill="#35dfc3" d="M0 0h240v180H0z"/>
+<g stroke="#240a3f" stroke-width="4"><rect x="10" y="10" width="68" height="76" rx="8" fill="#a4e83f"/><rect x="86" y="10" width="68" height="76" rx="8" fill="#ffd21a"/><rect x="162" y="10" width="68" height="76" rx="8" fill="#ff9247"/><rect x="10" y="94" width="68" height="76" rx="8" fill="#ff9fcc"/><rect x="86" y="94" width="68" height="76" rx="8" fill="#cbb8ff"/><rect x="162" y="94" width="68" height="76" rx="8" fill="#55c8ff"/>
+<ellipse cx="44" cy="56" rx="25" ry="16" fill="#7f1026"/><ellipse cx="44" cy="46" rx="25" ry="17" fill="#f0374c"/>
+<circle cx="120" cy="52" r="24" fill="#fff"/><path d="M114 20h12M120 52V36M120 52l10 7" fill="none" stroke-width="5" stroke-linecap="round"/>
+<path d="m202 18-24 34h16l-6 26 26-36h-17z" fill="#ffef5c" stroke-linejoin="round"/>
+<path d="M102 112h14v14h-14zM124 142h14v14h-14z" fill="#fff"/><circle cx="131" cy="119" r="8" fill="#ffd21a"/><path d="m109 139 9 17h-18z" fill="#fff" stroke-linejoin="round"/></g>
+<text x="44" y="145" font-size="38" fill="#2563eb" >赤</text><text x="182" y="127" font-size="25" fill="#240a3f" >1</text><text x="211" y="143" font-size="25" fill="#240a3f" >2</text><text x="184" y="160" font-size="25" fill="#240a3f" >3</text>
+</svg>

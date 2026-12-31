@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadGames } from "../games.mjs";
+import { KINDS, loadGames } from "../games.mjs";
 import { Parties } from "../parties.mjs";
 import { createHub } from "../server.mjs";
 import { Supervisor } from "../supervisor.mjs";
 
 const dir = join(import.meta.dirname, "fixture");
 const games = ["alpha", "beta", "slow", "broken"].map((name) => ({
-  name, dir, server: "game.mjs", title: `題名<${name}>`, description: "説明", people: "2人", links: [{ label: "開く", path: "/" }],
+  name, dir, server: "game.mjs", title: `題名<${name}>`, description: "説明", people: "2人",
+  kind: KINDS[0], players: { min: 2, max: 8 }, steps: ["手順<1>"], links: [{ label: "開く", path: "/" }],
 }));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check) {
@@ -73,6 +74,12 @@ test("一覧・ヘルスチェック・知らない名前では、ゲームを�
   const list = await (await hub.page("/")).text();
   assert.match(list, /題名&lt;alpha&gt;/);
   assert.doesNotMatch(list, /題名<alpha>/);
+  assert.match(list, /<li>手順&lt;1&gt;<\/li>/);
+  assert.match(list, /data-min="2" data-max="8"/);
+  // JavaScript がなくても、全部のゲームが見える。
+  assert.equal(list.match(/<li class="game" data-kind/g)?.length, games.length);
+  // 埋め込んだスクリプトが、文として正しいか。
+  new Function(/<script>([\s\S]*)<\/script>/.exec(list)[1]);
   for (const path of ["/nothing", "/nothing/x", "/ALPHA", "/alphabet", "/__proto__", "/constructor", "/%61lpha"]) {
     assert.equal((await hub.page(path)).status, 404, path);
   }
@@ -342,4 +349,39 @@ test("games/ の全ゲームが、一覧に必要な項目を持っている", (
   const found = loadGames(join(import.meta.dirname, "../../games"));
   assert.ok(found.length > 0);
   assert.equal(new Set(found.map(({ title }) => title)).size, found.length);
+});
+
+test("動いているゲームは、絞り込みの外の先頭に1回だけ出す", async (t) => {
+  const hub = await setup(t);
+  await hub.open("beta");
+  const list = await (await hub.page("/")).text();
+  const [before, after] = list.split('id="list"');
+  assert.match(before, /題名&lt;beta&gt;/);
+  assert.match(before, /class="end"/);
+  assert.doesNotMatch(after, /data-title|<h2>題名&lt;beta&gt;/);
+  assert.match(after, /<h2>題名&lt;alpha&gt;/);
+});
+
+test("package.json の hub を読み、書き間違いは止める。絵はなくてもよい", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "party-hub-games-"));
+  t.after(() => rmSync(root, { recursive: true }));
+  const hub = {
+    title: "題名", description: "説明", people: "2人", server: "server.mjs", links: [{ label: "開く", path: "/" }],
+    kind: KINDS[1], players: { min: 2, max: 8 }, steps: ["集まる"],
+  };
+  const write = (name, change = {}) => {
+    mkdirSync(join(root, name), { recursive: true });
+    writeFileSync(join(root, name, "package.json"), JSON.stringify({ hub: { ...hub, ...change } }));
+  };
+  write("one");
+  write("two", { kind: KINDS[0] });
+  writeFileSync(join(root, "two", "hub.svg"), "<svg/>");
+  assert.deepEqual(loadGames(root).map(({ name, picture }) => [name, picture]), [["two", "<svg/>"], ["one", undefined]]);
+  for (const [change, message] of [
+    [{ kind: "なぞ" }, /kind/], [{ players: undefined }, /players/], [{ players: { min: 5, max: 2 } }, /players/],
+    [{ steps: [] }, /steps/], [{ steps: ["1", "2", "3", "4"] }, /steps/], [{ title: "" }, /title/],
+  ]) {
+    write("one", change);
+    assert.throws(() => loadGames(root), message);
+  }
 });

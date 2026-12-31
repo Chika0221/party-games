@@ -210,9 +210,18 @@ export const game = {
 | 項目 | 内容 |
 | --- | --- |
 | `title`、`description`、`people` | 題名、短い説明、人数の目安 |
+| `kind` | 遊びの種類。`hub/games.mjs` の `KINDS` から選ぶ。並び順と絞り込みに使う |
+| `players` | 絞り込みに使う人数。`{ min, max }` で、`min` は楽しめる目安、`max` は入れる上限。`people` と食い違わないようにする |
+| `steps` | 「遊び方」を開くと出る手順。3つまで |
 | `note` | 始める前に知っておくこと。なくてもよい |
 | `server` | 起動するファイル |
 | `links` | 一覧のボタン。`{ label, path }` で、先頭が主なボタンになる |
+
+`package.json` と同じフォルダに `hub.svg` を置くと、一覧に絵が出る。なければ題名を代わりに出す。
+
+- 縦横比は4:3（`viewBox="0 0 240 180"`）。遊びの核になる場面を1つだけ、ゲームの画面と同じ色で描く
+- スマホでは幅120pxで出る。文字は20以上の大きさで、短い言葉だけにする
+- 画像として読み込むので、外のファイルやフォントは使えない
 
 - ハブ用のビルドでは `BASE_PATH` に `/<フォルダ名>` が入り、結果は `dist-hub` に分かれる。単独のときは空で、`dist` に入る
 - `navigate`、`<Link>`、`playerUrl`、Socket.IO には party-kit が `/<フォルダ名>` を付ける。それ以外の `<a href>`、`fetch`、`new Audio`、`public/` のファイルは `withBase("/…")` で囲む。サーバー側では `process.env.BASE_PATH` を付ける。`handleRequest` に届く `req.url` には付いたままになっている

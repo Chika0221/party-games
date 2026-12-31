@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" font-family="'Hiragino Kaku Gothic ProN','Noto Sans JP','Noto Sans CJK JP','Yu Gothic',Meiryo,sans-serif" font-weight="900" text-anchor="middle">
+<path fill="#c4162f" d="M0 0h122v180H0z"/><path fill="#1445a8" d="M118 0h122v180H118z"/><path fill="#fff8ea" d="M117 0h6v180h-6z"/>
+<text x="60" y="58" font-size="54" fill="#fff8ea" >A</text><text x="180" y="58" font-size="54" fill="#fff8ea" >B</text>
+<g opacity=".95"><g fill="#16130f"><circle cx="24" cy="84" r="9"/><path d="M10 112v-6a14 12 0 0 1 28 0v6z"/></g><g fill="#16130f"><circle cx="60" cy="80" r="9"/><path d="M46 108v-6a14 12 0 0 1 28 0v6z"/></g><g fill="#16130f"><circle cx="96" cy="84" r="9"/><path d="M82 112v-6a14 12 0 0 1 28 0v6z"/></g><g fill="#16130f"><circle cx="24" cy="132" r="9"/><path d="M10 160v-6a14 12 0 0 1 28 0v6z"/></g><g fill="#16130f"><circle cx="60" cy="128" r="9"/><path d="M46 156v-6a14 12 0 0 1 28 0v6z"/></g><g fill="#16130f"><circle cx="96" cy="132" r="9"/><path d="M82 160v-6a14 12 0 0 1 28 0v6z"/></g><path d="M16 78l88 86M104 78l-88 86" stroke="#fff8ea" stroke-width="9" stroke-linecap="round"/></g>
+<path d="M180 62l10 14 17-6-1 18 18 5-12 14 12 14-18 5 1 18-17-6-10 14-10-14-17 6 1-18-18-5 12-14-12-14 18-5-1-18 17 6z" fill="#ffd31a"/>
+<g fill="#16130f"><circle cx="166" cy="94" r="9"/><path d="M154 126v-8a12 12 0 0 1 24 0v8z"/><circle cx="194" cy="94" r="9"/><path d="M182 126v-8a12 12 0 0 1 24 0v8z"/></g><text x="180" y="174" font-size="21" fill="#fff8ea" >生き残り</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" font-family="'Hiragino Kaku Gothic ProN','Noto Sans JP','Noto Sans CJK JP','Yu Gothic',Meiryo,sans-serif" font-weight="900" text-anchor="middle">
+<path fill="#ffd700" d="M0 0h240v180H0z"/>
+<rect x="22" y="14" width="196" height="42" fill="#1b1b1c"/><text x="120" y="44" font-size="26" fill="#fff" >夏といえば？</text>
+<g stroke="#1b1b1c" stroke-width="4"><rect x="12" y="76" width="62" height="84" fill="#0041c9"/><rect x="166" y="76" width="62" height="84" fill="#0041c9"/><rect x="80" y="68" width="80" height="100" fill="#fff"/></g>
+<text x="43" y="132" font-size="40" fill="#fff" >?</text><text x="197" y="132" font-size="40" fill="#fff" >?</text><text x="120" y="126" font-size="22" fill="#1b1b1c" >すいか</text>
+<ellipse cx="120" cy="118" rx="54" ry="37" fill="none" stroke="#c0000a" stroke-width="7"/>
+</svg>

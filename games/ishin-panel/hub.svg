@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" font-family="'Hiragino Kaku Gothic ProN','Noto Sans JP','Noto Sans CJK JP','Yu Gothic',Meiryo,sans-serif" font-weight="900" text-anchor="middle">
+<path fill="#e9ecf0" d="M0 0h240v180H0z"/>
+<rect x="12" y="10" width="68" height="45" rx="4" fill="#fff" stroke="#20242b" stroke-width="3"/><text x="46" y="43" font-size="29" fill="#20242b" >山</text>
+<rect x="86" y="10" width="68" height="45" rx="4" fill="#fff" stroke="#20242b" stroke-width="3"/><text x="120" y="43" font-size="29" fill="#20242b" >海</text>
+<rect x="160" y="10" width="68" height="45" rx="4" fill="#fff" stroke="#20242b" stroke-width="3"/><text x="194" y="43" font-size="29" fill="#20242b" >空</text>
+<rect x="12" y="60" width="68" height="45" rx="4" fill="#fff" stroke="#20242b" stroke-width="3"/><text x="46" y="93" font-size="29" fill="#20242b" >犬</text>
+<rect x="86" y="60" width="68" height="45" rx="4" fill="#c62f2b" stroke="#20242b" stroke-width="3"/><text x="120" y="93" font-size="29" fill="#fff" >花</text>
+<rect x="160" y="60" width="68" height="45" rx="4" fill="#1d5fc2" stroke="#20242b" stroke-width="3"/><text x="194" y="93" font-size="29" fill="#fff" >月</text>
+<g fill="none" stroke-width="5" stroke-linecap="round"><path stroke="#c62f2b" d="M28 136 88 109M68 136l32-24M108 136l4-20"/><path stroke="#1d5fc2" d="M170 134l18-24M209 134l-7-24"/></g>
+<path d="M12 180v-10a16 15 0 0 1 32 0v10z" fill="#c62f2b" stroke="#20242b" stroke-width="3"/><circle cx="28" cy="146" r="10" fill="#fff" stroke="#20242b" stroke-width="3"/><path d="M52 180v-10a16 15 0 0 1 32 0v10z" fill="#c62f2b" stroke="#20242b" stroke-width="3"/><circle cx="68" cy="146" r="10" fill="#fff" stroke="#20242b" stroke-width="3"/><path d="M92 180v-10a16 15 0 0 1 32 0v10z" fill="#c62f2b" stroke="#20242b" stroke-width="3"/><circle cx="108" cy="146" r="10" fill="#fff" stroke="#20242b" stroke-width="3"/><path d="M152 180v-10a16 15 0 0 1 32 0v10z" fill="#1d5fc2" stroke="#20242b" stroke-width="3"/><circle cx="168" cy="146" r="10" fill="#fff" stroke="#20242b" stroke-width="3"/><path d="M194 180v-10a16 15 0 0 1 32 0v10z" fill="#1d5fc2" stroke="#20242b" stroke-width="3"/><circle cx="210" cy="146" r="10" fill="#fff" stroke="#20242b" stroke-width="3"/>
+</svg>

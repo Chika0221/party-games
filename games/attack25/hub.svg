@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" font-family="'Hiragino Kaku Gothic ProN','Noto Sans JP','Noto Sans CJK JP','Yu Gothic',Meiryo,sans-serif" font-weight="900" text-anchor="middle">
+<path fill="#7d0d16" d="M0 0h240v180H0z"/><rect x="30" y="8" width="180" height="164" rx="4" fill="#2b2a30" stroke="#e3b84e" stroke-width="5"/>
+<path fill="#f5f3ec" d="M37 15h31.6v28.4h-31.6z"/>
+<path fill="#d0121b" d="M70.6 15h31.6v28.4h-31.6z"/>
+<path fill="#d0121b" d="M104.2 15h31.6v28.4h-31.6z"/>
+<path fill="#4a4852" d="M137.8 15h31.6v28.4h-31.6z"/><text x="153.60000000000002" y="36" font-size="19" fill="#fff" >4</text>
+<path fill="#4a4852" d="M171.4 15h31.6v28.4h-31.6z"/><text x="187.2" y="36" font-size="19" fill="#fff" >5</text>
+<path fill="#f5f3ec" d="M37 45.4h31.6v28.4h-31.6z"/>
+<path fill="#1440c4" d="M70.6 45.4h31.6v28.4h-31.6z"/>
+<path fill="#d0121b" d="M104.2 45.4h31.6v28.4h-31.6z"/>
+<path fill="#00823f" d="M137.8 45.4h31.6v28.4h-31.6z"/>
+<path fill="#4a4852" d="M171.4 45.4h31.6v28.4h-31.6z"/><text x="187.2" y="66.4" font-size="19" fill="#fff" >10</text>
+<path fill="#1440c4" d="M37 75.8h31.6v28.4h-31.6z"/>
+<path fill="#1440c4" d="M70.6 75.8h31.6v28.4h-31.6z"/>
+<path fill="#d0121b" d="M104.2 75.8h31.6v28.4h-31.6z"/>
+<path fill="#00823f" d="M137.8 75.8h31.6v28.4h-31.6z"/>
+<path fill="#00823f" d="M171.4 75.8h31.6v28.4h-31.6z"/>
+<path fill="#4a4852" d="M37 106.19999999999999h31.6v28.4h-31.6z"/><text x="52.8" y="127.19999999999999" font-size="19" fill="#fff" >16</text>
+<path fill="#1440c4" d="M70.6 106.19999999999999h31.6v28.4h-31.6z"/>
+<path fill="#f5f3ec" d="M104.2 106.19999999999999h31.6v28.4h-31.6z"/>
+<path fill="#f5f3ec" d="M137.8 106.19999999999999h31.6v28.4h-31.6z"/>
+<path fill="#00823f" d="M171.4 106.19999999999999h31.6v28.4h-31.6z"/>
+<path fill="#4a4852" d="M37 136.6h31.6v28.4h-31.6z"/><text x="52.8" y="157.6" font-size="19" fill="#fff" >21</text>
+<path fill="#4a4852" d="M70.6 136.6h31.6v28.4h-31.6z"/><text x="86.4" y="157.6" font-size="19" fill="#fff" >22</text>
+<path fill="#1440c4" d="M104.2 136.6h31.6v28.4h-31.6z"/>
+<path fill="#f5f3ec" d="M137.8 136.6h31.6v28.4h-31.6z"/>
+<path fill="#4a4852" d="M171.4 136.6h31.6v28.4h-31.6z"/><text x="187.2" y="157.6" font-size="19" fill="#fff" >25</text>
+</svg>

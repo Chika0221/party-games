@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" font-family="'Hiragino Kaku Gothic ProN','Noto Sans JP','Noto Sans CJK JP','Yu Gothic',Meiryo,sans-serif" font-weight="900" text-anchor="middle">
+<path fill="#26324d" d="M0 0h240v180H0z"/>
+<path d="M16 12h158a8 8 0 0 1 8 8v30a8 8 0 0 1-8 8H42L26 72V58H16a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8z" fill="#fff"/><text x="95" y="43" font-size="23" fill="#26324d" >恋って、なに？</text>
+<path d="M34 180v-10a34 26 0 0 1 68 0v10z" fill="#ffc489"/><path d="M68 92V80" stroke="#f6dc2e" stroke-width="5"/><circle cx="68" cy="79" r="6" fill="#f6dc2e"/>
+<rect x="34" y="92" width="68" height="54" rx="8" fill="#dfe5ee" stroke="#f6dc2e" stroke-width="4"/><circle cx="54" cy="113" r="7" fill="#18a5a2"/><circle cx="82" cy="113" r="7" fill="#18a5a2"/><path d="M54 132h28" stroke="#26324d" stroke-width="5"/>
+<path d="M130 84h94a8 8 0 0 1 8 8v28a8 8 0 0 1-8 8h-94a8 8 0 0 1-8-8v-3l-14-7 14-7V92a8 8 0 0 1 8-8z" fill="#f6dc2e"/><text x="177" y="115" font-size="23" fill="#26324d" >バグです</text>
+<g fill="#ff5a86"><path d="M140 168c-22-14-14-28-6-28 4 0 6 4 6 6 0-2 2-6 6-6 8 0 16 14-6 28z"/><path d="M178 160c-22-14-14-28-6-28 4 0 6 4 6 6 0-2 2-6 6-6 8 0 16 14-6 28z"/><path d="M214 172c-22-14-14-28-6-28 4 0 6 4 6 6 0-2 2-6 6-6 8 0 16 14-6 28z"/></g>
+</svg>

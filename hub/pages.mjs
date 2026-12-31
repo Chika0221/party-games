@@ -1,4 +1,5 @@
 /** ハブが自分で返すページ。ゲームの画面とは別で、どれも1枚の HTML で終わる。 */
+import { KINDS } from "./games.mjs";
 
 /** @typedef {import("./games.mjs").Game} Game */
 /** @typedef {import("./supervisor.mjs").Running} Running */
@@ -16,12 +17,9 @@ main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
 h1 { margin: 0; font-size: 1.75rem; line-height: 1.35; }
 h2 { margin: 0; font-size: 1.3rem; line-height: 1.4; }
 p { margin: 0.4rem 0 0; }
-ul { list-style: none; margin: 1.5rem 0 0; padding: 0; }
-.game { padding: 1.25rem 0; border-top: 2px solid var(--ink); }
-.meta, .note { color: var(--soft); font-size: 0.9rem; }
 .live { color: var(--live); font-weight: 700; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.4em 1.1em; border: 2px solid var(--ink);
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.4em 1.1em; border: 2px solid var(--ink);
   border-radius: 6px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .main { background: var(--ink); color: #fff; }
@@ -32,9 +30,56 @@ ul { list-style: none; margin: 1.5rem 0 0; padding: 0; }
 .btn:focus-visible, a:focus-visible, .ask:focus-visible { outline: 4px solid var(--live); outline-offset: 2px; }
 a { color: inherit; }
 [hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+`;
+
+/** 一覧だけの見た目。狭い画面では絵を左に、広い画面では絵を上に置く。 */
+const LIST_STYLE = `
+main { max-width: 75rem; }
+h1 { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem); font-weight: 900; }
+p, li { text-wrap: pretty; }
+.filters { display: grid; gap: 1rem; margin-top: 1.75rem; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: 0.4rem; font-size: 0.9rem; font-weight: 700; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choice { min-height: 44px; padding: 0.2em 0.9em; border: 2px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink);
+  font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+.choice[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.count { margin-top: 1.25rem; font-weight: 700; }
+.games { list-style: none; display: grid; gap: 2rem; margin: 1.25rem 0 0; padding: 0; }
+.game { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); column-gap: 1rem; align-content: start; }
+.picture { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border: 2px solid var(--ink); border-radius: 6px; background: #fff; }
+.no-picture { display: grid; place-items: center; padding: 0.4rem; overflow: hidden; font-size: 0.9rem; font-weight: 900; line-height: 1.3; text-align: center; }
+h2 { font-size: 1.25rem; font-weight: 900; }
+.about p { line-height: 1.55; }
+.meta { margin-top: 0.2rem; color: var(--soft); font-size: 0.85rem; }
+.more { grid-column: 1 / -1; }
+.game .links { margin-top: 0.75rem; }
+.game .links .btn { flex: 1 1 auto; }
+summary { position: relative; display: flex; align-items: center; gap: 0.5rem; width: fit-content; min-height: 44px; padding-right: 0.5rem; font-weight: 700; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ""; width: 0.5rem; height: 0.5rem; margin: 0 0.15rem; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(-45deg); }
+details[open] summary::before { transform: rotate(45deg); }
+summary:hover { text-decoration: underline; }
+ol { margin: 0; padding: 0 0 0 1.6rem; line-height: 1.6; }
+ol li + li { margin-top: 0.35rem; }
+ol li::marker { font-weight: 900; }
+.note { padding-bottom: 0.4rem; color: var(--soft); font-size: 0.9rem; }
+.playing { margin-top: 1.5rem; padding: 1rem; border: 3px solid var(--live); border-radius: 8px; background: #fff; }
+.playing .games { margin-top: 0; }
+.empty { margin-top: 1rem; }
+.empty .btn { margin-top: 0.75rem; }
+.choice:focus-visible, summary:focus-visible { outline: 4px solid var(--live); outline-offset: 2px; }
 @media (min-width: 40rem) {
-  .game { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-items: start; }
-  .game > .links { flex-direction: column; margin-top: 0; min-width: 13rem; }
+  .games { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 2.5rem 1.75rem; }
+  .games .game { grid-template-columns: minmax(0, 1fr); align-self: start; }
+  .no-picture { font-size: 1.5rem; }
+  .about { margin-top: 0.75rem; }
+  .playing .games { grid-template-columns: minmax(0, 1fr); }
+  .playing .game { grid-template-columns: 17.5rem minmax(0, 1fr); column-gap: 1.75rem; }
+  .playing .about { margin-top: 0; }
+  .playing .more { grid-column: 2; }
+  .playing .links .btn { flex-grow: 0; }
 }
 `;
 
@@ -79,8 +124,8 @@ function setupEnd(box, target, done) {
 }
 `;
 
-/** @param {string} title @param {string} body */
-const page = (title, body) => `<!DOCTYPE html>
+/** @param {string} title @param {string} body @param {string} [style] */
+const page = (title, body, style = "") => `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -88,7 +133,7 @@ const page = (title, body) => `<!DOCTYPE html>
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
 <title>${h(title)}</title>
-<style>${STYLE}</style>
+<style>${STYLE}${style}</style>
 </head>
 <body><main>
 ${body}
@@ -96,32 +141,98 @@ ${body}
 </html>
 `;
 
+/** 人数の絞り込み。参加できる人数と少しでも重なるゲームを残す。 */
+const CROWDS = [[2, 2], [3, 3], [4, 4], [5, 9], [10, 50], [51, 60]];
+
+/** 絵は飾り。中の id や style がページと混ざらないように、画像として読み込む。 @param {Game} game */
+const picture = (game) => game.picture
+  ? `<img class="picture" src="data:image/svg+xml;base64,${Buffer.from(game.picture).toString("base64")}" alt="" width="240" height="180">`
+  : `<span class="picture no-picture" aria-hidden="true">${h(game.title)}</span>`;
+
+/** @param {Game} game @param {Running} [live] */
+function gameItem(game, live) {
+  // #open は、一覧から来た印。起動のページが見て、すぐに起動を頼む。
+  const links = game.links.map(({ label, path }, index) =>
+    `<a class="btn${index === 0 ? " main" : ""}" href="/${game.name}${path === "/" ? "" : h(path)}#open">${h(label)}<span class="sr">（${h(game.title)}）</span></a>`);
+  return `<li class="game" data-kind="${h(game.kind)}" data-min="${game.players.min}" data-max="${game.players.max}">
+${picture(game)}
+<div class="about">
+<h2>${h(game.title)}</h2>
+${live ? `<p class="live">${live.sockets > 0 ? `いま遊んでいます（${live.sockets}台が接続中）` : "動いています"}</p>` : ""}
+<p class="meta">${h(game.kind)}<br>${h(game.people)}</p>
+<p>${h(game.description)}</p>
+</div>
+<div class="more">
+<details><summary>遊び方<span class="sr">（${h(game.title)}）</span></summary>
+<ol>${game.steps.map((step) => `<li>${h(step)}</li>`).join("")}</ol></details>
+${game.note ? `<p class="note">${h(game.note)}</p>` : ""}
+<div class="links">${links.join("")}</div>
+${live ? `<div class="end" data-id="${h(live.id)}" data-title="${h(live.title)}"></div>` : ""}
+</div></li>`;
+}
+
+/** @param {string} name @param {string} legend @param {[value: string, label: string][]} choices */
+const filter = (name, legend, choices) => `<fieldset data-filter="${name}"><legend>${legend}</legend><div class="choices">
+${[["", "すべて"], ...choices].map(([value, label]) =>
+    `<button class="choice" type="button" value="${h(value)}" aria-pressed="${value === ""}">${h(label)}</button>`).join("\n")}
+</div></fieldset>`;
+
+/** 絞り込み。動いているゲームは別の枠にあり、絞り込んでも消えない。 */
+const FILTER_SCRIPT = `
+const items = [...document.querySelectorAll("#list .game")], choices = [...document.querySelectorAll(".choice")];
+const picked = { crowd: "", kind: "" };
+function update() {
+  const [from, to] = picked.crowd.split("-").map(Number);
+  let count = 0;
+  for (const item of items) {
+    const { kind, min, max } = item.dataset;
+    item.hidden = Boolean((picked.kind && kind !== picked.kind) || (picked.crowd && (Number(min) > to || Number(max) < from)));
+    if (!item.hidden) count++;
+  }
+  for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === picked[choice.closest("fieldset").dataset.filter]));
+  document.getElementById("count").textContent = count === items.length ? items.length + "作すべてを表示しています" : items.length + "作のうち" + count + "作を表示しています";
+  document.getElementById("empty").hidden = count > 0;
+}
+for (const choice of choices) choice.addEventListener("click", () => {
+  picked[choice.closest("fieldset").dataset.filter] = choice.value;
+  update();
+});
+document.getElementById("reset").addEventListener("click", () => {
+  picked.crowd = picked.kind = "";
+  update();
+  choices[0].focus();
+});
+document.getElementById("filters").hidden = false;
+update();
+`;
+
 /** @param {Game[]} games @param {Running[]} running */
 export function listPage(games, running) {
   // 動いているゲームは、終了ボタンを探さなくて済むように先頭に出す。
-  const isLive = (/** @type {Game} */ game) => running.some(({ name }) => name === game.name);
-  const items = [...games].sort((x, y) => Number(isLive(y)) - Number(isLive(x))).map((game) => {
+  const playing = games.flatMap((game) => {
     const live = running.find(({ name }) => name === game.name);
-    // #open は、一覧から来た印。起動のページが見て、すぐに起動を頼む。
-    const links = game.links.map(({ label, path }, index) =>
-      `<a class="btn${index === 0 ? " main" : ""}" href="/${game.name}${path === "/" ? "" : h(path)}#open">${h(label)}</a>`);
-    return `<li class="game"><div>
-<h2>${h(game.title)}</h2>
-${live ? `<p class="live">${live.sockets > 0 ? `いま遊んでいます（${live.sockets}台が接続中）` : "動いています"}</p>` : ""}
-<p>${h(game.description)}</p>
-<p class="meta">${h(game.people)}</p>
-${game.note ? `<p class="note">${h(game.note)}</p>` : ""}
-${live ? `<div class="end" data-id="${h(live.id)}" data-title="${h(live.title)}"></div>` : ""}
-</div><div class="links">${links.join("")}</div></li>`;
+    return live ? [gameItem(game, live)] : [];
   });
+  const others = games.filter((game) => !running.some(({ name }) => name === game.name));
+  const kinds = KINDS.filter((kind) => others.some((game) => game.kind === kind));
   return page("みんなで遊ぶゲーム", `<h1>みんなで遊ぶゲーム</h1>
-<p>司会者はここから始めます。参加者は、大画面のQRコードか、司会者から聞いたURLで入ってください。</p>
-<ul>
-${items.join("\n")}
+<p class="lead">司会者はここから始めます。参加者は、大画面のQRコードか、司会者から聞いたURLで入ってください。</p>
+${playing.length > 0 ? `<section class="playing" aria-label="動いているゲーム"><ul class="games">
+${playing.join("\n")}
+</ul></section>` : ""}
+<div class="filters" id="filters" hidden>
+${filter("crowd", "遊ぶ人数", CROWDS.map(([from, to]) => [`${from}-${to}`, from === to ? `${from}人` : `${from}〜${to}人`]))}
+${filter("kind", "種類", kinds.map((kind) => [kind, kind]))}
+</div>
+<p class="count" id="count" role="status"></p>
+<div class="empty" id="empty" hidden><p>この人数と種類に合うゲームはありません。</p><button class="btn" type="button" id="reset">すべてのゲームを表示する</button></div>
+<ul class="games" id="list">
+${others.map((game) => gameItem(game)).join("\n")}
 </ul>
 <script>${END_SCRIPT}
 for (const box of document.querySelectorAll(".end")) setupEnd(box, box.dataset, () => location.reload());
-</script>`);
+${FILTER_SCRIPT}
+</script>`, LIST_STYLE);
 }
 
 /** @param {string} title @param {string} text */

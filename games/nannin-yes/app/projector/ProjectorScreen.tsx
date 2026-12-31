@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { playerUrl, Qr, withBase } from "party-kit/client";
+import { playerUrl, Qr, SoundButton, withBase } from "party-kit/client";
 import { generationLabel } from "@/app/components/generations";
 import { Check, Logo, Maru } from "@/app/components/Marks";
 import { PLACES } from "@/app/components/places";
@@ -9,7 +9,7 @@ import { useRoom } from "@/app/lib/party";
 import { stripRuby } from "@/shared/ruby.mjs";
 import type { ProjectorView, Ranked } from "@/shared/types";
 import { CountUp } from "./CountUp";
-import { enableSound, play, useSoundReady } from "./sound";
+import { play, sound } from "./sound";
 
 const NAMES_PER_PLACE = 6;
 const RANKING_ROWS = 10;
@@ -17,7 +17,6 @@ const FINAL_NAMES = 8;
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
-  const soundReady = useSoundReady();
   const phase = view?.phase;
   const lastPhase = useRef(phase);
 
@@ -33,11 +32,7 @@ export function ProjectorScreen({ code }: { code: string }) {
       <OfflineBar online={online} />
       {view.phase !== "lobby" && <TopBar view={view} />}
       <Scene view={view} />
-      {!soundReady && (
-        <button className="btn btn-main sound-on" onClick={enableSound}>
-          音を出す
-        </button>
-      )}
+      <SoundButton sound={sound} className="btn btn-main sound-on" />
     </main>
   );
 }

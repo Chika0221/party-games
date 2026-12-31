@@ -12,9 +12,11 @@ interface HeaderProps {
   /** 音の担当でない時だけ出すボタンの文言 */
   soundButton: string | null;
   enableSound: () => void;
+  /** ブラウザが、最初の操作を待って音を止めているか */
+  silent: boolean;
 }
 
-export function Header({ code, online, buzzed, attackPhase, format, soundButton, enableSound }: HeaderProps) {
+export function Header({ code, online, buzzed, attackPhase, format, soundButton, enableSound, silent }: HeaderProps) {
   return (
     <div className="stage-header">
       <div>
@@ -36,6 +38,7 @@ export function Header({ code, online, buzzed, attackPhase, format, soundButton,
       )}
       <div className={`stage-corner ${soundButton && attackPhase !== "off" ? "is-crowded" : ""}`}>
         {attackPhase !== "off" && <div className="attack-label">アタックチャンス</div>}
+        {silent && <span role="status" className="sound-hint">画面を押すと音が出ます</span>}
         {soundButton && (
           <button onClick={enableSound} className="sound-button">
             {soundButton}

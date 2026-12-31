@@ -40,6 +40,8 @@ data/                   部屋の保存先。コミットしない
 
 出題数や回数を司会者が選ぶなら、party-kit の `CountPicker` を使う。決まった数のボタン（`presets`）と、1つずつの増減の両方が出る。見た目は `.btn[aria-pressed="true"]`、`.count-picker`、`.count-presets`、`.count-stepper` に付ける。範囲はサーバーでも確かめる。
 
+大画面で音を鳴らすなら、party-kit の `createSound("ゲーム名", { 場面: { src: "/audio/ファイル.mp3" } })` を使う。はじめから鳴る設定になり、ブラウザに止められたときは、画面への最初の操作で鳴り始める。大画面に `<SoundButton sound={sound} className="btn" />` を置き、場面が変わったところで `sound.play("場面")` を呼ぶ。返り値で止められる。素材は `public/audio/` に加工せずに置き、大きさ（`volume`）、鳴らす位置（`from`）、長さ（`length`）、速さ（`rate`）、遅れ（`delay`）は表で決める。ファイルは大画面を開いたときだけ読み込む。例は `games/shosuha/app/projector/sound.ts`。
+
 ## 3. 画面の役割
 
 | URL | 役割 | 入る条件 |

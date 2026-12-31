@@ -48,7 +48,7 @@ export function SoundControl({ host, online, send }: Pick<HostProps, 'host' | 'o
           {audible > 0
             ? `${audible}台の大画面で音を出せます${muted ? '（消音中）' : ''}。`
             : screens > 0
-              ? 'まだ音は出ません。大画面の上にある「音を出す」を押してください。'
+              ? 'まだ音は出ません。大画面を1回押してください。「音を出す」が出ていれば、それを押してください。'
               : '大画面が開かれていません。'}
         </p>
         <div className="flex items-end gap-3">

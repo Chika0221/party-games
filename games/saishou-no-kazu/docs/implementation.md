@@ -28,7 +28,7 @@ app/App.tsx             URL と画面の対応
 app/Home.tsx            入口。参加する／部屋を作る
 app/admin/              司会者の画面
 app/player/             参加者の画面
-app/projector/          大画面。Reveal が開票、FitNames が箱に収まる名前の一覧、sound が合成した効果音
+app/projector/          大画面。Reveal が開票、FitNames が箱に収まる名前の一覧、sound が効果音の表
 app/components/         部屋に入る前の案内など、複数の画面で使うもの
 app/lib/party.ts        party-kit の通信に、このゲームの名前と型を付けたもの
 app/lib/useSend.ts      操作の送信中とエラーの状態
@@ -180,7 +180,7 @@ export const game = {
 ## 9. 素材
 
 音声・画像・フォントは、再配布できると確認した素材だけを入れる。リポジトリに入れること自体が再配布になるため、「無料で使える」だけでは足りない。
-同じフォルダに `CREDITS.md` を置き、ファイル名、作者、入手元、ライセンス、改変の内容、確かめた日を書く。このゲームは素材を使わず、音は Web Audio で合成している。
+同じフォルダに `CREDITS.md` を置き、ファイル名、作者、入手元、ライセンス、改変の内容、確かめた日を書く。効果音は効果音ラボの素材で、`public/audio/CREDITS.md` に書いてある。
 
 ## 10. テスト
 

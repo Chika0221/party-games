@@ -24,9 +24,9 @@ function findProblems(format: Format, missing: boolean, boards: BoardScreen[]): 
   if (format === "video" || format === "music") {
     const sound = boards.find((b) => b.sound);
     if (!sound) {
-      problems.push("音を出す大画面がありません。大画面で「音を有効にする」を押してください。");
+      problems.push("音を出す大画面がありません。大画面を開いてください。");
     } else if (sound.status === "blocked") {
-      problems.push("ブラウザが再生を止めています。大画面で「音を有効にする」を押してください。");
+      problems.push("ブラウザが再生を止めています。大画面を1回押してください。");
     }
   }
   if (problems.length === 0 && boards.some((b) => b.status === "loading")) {

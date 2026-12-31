@@ -1,5 +1,5 @@
-import { Qr, playerUrl } from "party-kit/client";
-import { useEffect, useState } from "react";
+import { playerUrl, Qr, SoundButton } from "party-kit/client";
+import { useEffect, useRef } from "react";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { TeamMark, TeamName } from "@/app/components/TeamMark";
 import { useRoom } from "@/app/lib/party";
@@ -7,7 +7,7 @@ import { GAME_TITLE, TEAM_NAMES, TEAMS } from "@/shared/constants.mjs";
 import type { PerTeam, Result, Views } from "@/shared/types";
 import { Field } from "./Field";
 import { Match } from "./Match";
-import { createSound, type Sound } from "./sound";
+import { sound } from "./sound";
 
 type View = Views["projector"];
 
@@ -63,11 +63,11 @@ function ResultBoard({ result, view }: { result: Result; view: View }) {
   );
 }
 
-function Scene({ view, code, sound }: { view: View; code: string; sound: Sound | null }) {
+function Scene({ view, code }: { view: View; code: string }) {
   const count = (team: "red" | "white") => view.players.filter((p) => p.team === team).length;
   const counts = { red: count("red"), white: count("white") };
   const { phase, leg, result, champion } = view;
-  if (leg) return <Match key={leg.id} view={view} leg={leg} counts={counts} sound={sound} />;
+  if (leg) return <Match key={leg.id} view={view} leg={leg} counts={counts} />;
   if (phase === "result" && result) {
     return (
       <>
@@ -106,23 +106,26 @@ function Scene({ view, code, sound }: { view: View; code: string; sound: Sound |
 
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
-  const [sound, setSound] = useState<Sound | null>(null);
   const phase = view?.phase;
   const won = Boolean(view?.result?.winner);
 
+  const last = useRef(phase);
   useEffect(() => {
-    if (phase === "result" && won) sound?.fanfare(false);
-    if (phase === "final") sound?.fanfare(true);
-  }, [phase, won, sound]);
-  useEffect(() => () => sound?.close(), [sound]);
+    // 開き直しただけのときは鳴らさない。
+    if (last.current && last.current !== phase) {
+      if (phase === "result" && won) sound.play("win");
+      if (phase === "final") sound.play("champion");
+    }
+    last.current = phase;
+  }, [phase, won]);
 
   if (status !== "ready" || !view) return <RoomGate path="/projector" code={code} status={status} />;
   return (
     <main className="stage" data-phase={view.phase}>
       <OfflineBar online={online} />
       <div className="flags" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} />)}</div>
-      <Scene view={view} code={code} sound={sound} />
-      {!sound && <button className="sound-on" onClick={() => setSound(createSound())}>音を出す</button>}
+      <Scene view={view} code={code} />
+      <SoundButton sound={sound} className="sound-on" />
       {view.phase !== "lobby" && <p className="stage-code">参加は {code}</p>}
     </main>
   );

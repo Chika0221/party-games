@@ -5,7 +5,7 @@
 | 入口 | 中身 |
 | --- | --- |
 | `party-kit/server` | `startServer({ root, game, dataDir, handleRequest })`、`GameError(message, code)`、`attachRooms(io, game, { now, rooms, onChange })`、`serveBuilt({ dir, basePath })`、`ROOM_TTL_MS`、`EMPTY_ROOM_MS` |
-| `party-kit/client` | `createPartyClient<Views>(name)` → `{ createRoom, useRoom, hostToken }`、`usePage`、`navigate`、`Link`、`withBase`、`playerUrl`、`Qr`、`CountPicker`、型 `Reply` / `RoomStatus` / `Notice` |
+| `party-kit/client` | `createPartyClient<Views>(name)` → `{ createRoom, useRoom, hostToken }`、`usePage`、`navigate`、`Link`、`withBase`、`playerUrl`、`Qr`、`CountPicker`、`createSound`、`SoundButton`、型 `Reply` / `RoomStatus` / `Notice` |
 | `party-kit/shared` | `CODE_LENGTH`、`CODE_ALPHABET`、`normalizeCode` |
 
 - 部屋コードとQRコードでの参加、司会者の合言葉、自動の復帰、部屋のファイル保存を受け持ちます

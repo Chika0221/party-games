@@ -125,10 +125,6 @@ npm run dev -w my-game
 - 公開リポジトリなので、個人のパス、メールアドレス、実際のIPアドレス、鍵を書かない
 - 音声・画像・フォントは、再配布できると確かめたものだけを入れ、出どころを `CREDITS.md` に書く
 
-### 道具
-
-`node scripts/make-buzzer-sounds.mjs <出力先>` で、早押し音と不正解音の WAV を計算で作れます。attack25 の音はこれで作っています。
-
 ## 会場で動かす
 
 ```bash
@@ -231,10 +227,10 @@ Node.js 26 が必要です。ハブ用のビルドは `dist-hub` に入り、1�
 
 ## ライセンス
 
-コードは [MIT License](LICENSE) です。attack25 の効果音は自作なので、MIT に含みます。次のものは例外です。
+コードは [MIT License](LICENSE) です。次のものは例外です。
 
 | もの | 扱い |
 | --- | --- |
-| `games/nannin-yes/public/audio/` の3音 | MIT の対象外。[効果音ラボ](https://soundeffect-lab.info/) の規約に従う。音声だけの再配布はできない（[CREDITS.md](games/nannin-yes/public/audio/CREDITS.md)） |
+| `games/*/public/audio/` と `games/attack25/public/audios/` の音 | MIT の対象外。[効果音ラボ](https://soundeffect-lab.info/) の規約に従う。音声だけの再配布はできない（各フォルダの `CREDITS.md`） |
 | `games/oogiri-live/client/src/assets/sounds/` の音 | CC0 1.0（[CREDITS.md](games/oogiri-live/client/src/assets/sounds/CREDITS.md)） |
 | `games/oogiri-live/client/src/components/ui/` | [shadcn/ui](https://github.com/shadcn-ui/ui) のコードをもとにしている。shadcn/ui も MIT |

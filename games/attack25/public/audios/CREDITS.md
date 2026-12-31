@@ -1,17 +1,13 @@
 # 効果音の出どころ
 
-すべて、計算で合成した自作の音です。録音や既存の素材は使っていません。
+すべて [効果音ラボ](https://soundeffect-lab.info/) の素材です。
 
-| ファイル | 使う場面 | 音 |
+| ファイル | 使う場面 | 元の音の名前（配布ページ） |
 | --- | --- | --- |
-| `red.wav` | 赤の早押し | 低めの和音 |
-| `green.wav` | 緑の早押し | 赤より高い和音 |
-| `white.wav` | 白の早押し | 緑より高い和音 |
-| `blue.wav` | 青の早押し | 一番高い和音 |
-| `but.wav` | 不正解 | 低いブザー |
+| `quiz-button1.mp3` | 早押し。4色とも同じ音で、速さを変えて高さを分ける（赤が低く、緑・白・青の順に高い） | [クイズ早押しボタン1](https://soundeffect-lab.info/sound/anime/) |
+| `incorrect1.mp3` | 不正解 | [クイズ不正解1](https://soundeffect-lab.info/sound/anime/) |
 
-リポジトリの根元で次を実行すると、同じファイルを作り直せます。音の高さや長さは、このスクリプトで変えられます。
-
-```bash
-node scripts/make-buzzer-sounds.mjs games/attack25/public/audios
-```
+- **音声だけを取り出して再配布することはできません**（改変したものも同じ）。このリポジトリのライセンスの対象にも含まれません。
+- 素材は元のファイルのままです。大きさ、鳴らす位置、長さは、`app/projector/ProjectorScreen.tsx` で鳴らすときに整えています。
+- アプリに組み込んだ形での GitHub での公開は、[よくある質問](https://soundeffect-lab.info/faq/) で認められています（2026-12-30 に確認）。
+- 自分の作品で使いたいときは、[利用規約](https://soundeffect-lab.info/agreement/) を読み、配布元から入手してください。

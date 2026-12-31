@@ -1,4 +1,4 @@
-import { Qr, playerUrl } from "party-kit/client";
+import { playerUrl, Qr, SoundButton } from "party-kit/client";
 import type { CSSProperties, ReactNode } from "react";
 import { Fit, Forest, GroupBadge, Moon, OUTCOMES, Wolf, WordText } from "@/app/components/Night";
 import { Prompt } from "@/app/components/Prompt";
@@ -7,6 +7,7 @@ import { useRoom } from "@/app/lib/party";
 import { toTime, useClock } from "@/app/lib/useClock";
 import { GAME_TITLE, GROUPS, MIN_PLAYERS } from "@/shared/constants.mjs";
 import type { Clock, GroupCard, Round, Standing, Views } from "@/shared/types";
+import { sound } from "@/app/lib/sound";
 import { useSounds } from "./useSounds";
 
 /** 組の数 → 横に並べる数。15組でも3段に収める。 */
@@ -210,7 +211,7 @@ const TITLES = {
 export function ProjectorScreen({ code }: { code: string }) {
   const { status, online, view } = useRoom("projector", code);
   const clock = useClock(view?.clock ?? null);
-  const sound = useSounds(view?.phase, clock && Math.ceil(clock.leftMs / 1000));
+  useSounds(view?.phase, clock && Math.ceil(clock.leftMs / 1000));
   if (status !== "ready" || !view) return <RoomGate path="/projector" code={code} status={status} />;
 
   const { phase, round, groups } = view;
@@ -221,7 +222,7 @@ export function ProjectorScreen({ code }: { code: string }) {
       <header className="stage-head">
         <h1>{TITLES[phase]}</h1>
         {round && phase !== "final" && <p>第{round.number}回{round.custom && "（司会者が作った言葉）"}</p>}
-        <button className="sound" onClick={sound.toggle}>{sound.on ? "🔔 音を止める" : "🔕 音を出す"}</button>
+        <SoundButton sound={sound} className="sound" />
         {phase !== "lobby" && <p className="small-code">部屋コード <b>{code}</b></p>}
       </header>
       {phase === "lobby" && <Lobby players={view.players} code={code} />}

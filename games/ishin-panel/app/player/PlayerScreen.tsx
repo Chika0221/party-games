@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { GAME_TITLE, NAME_MAX } from "@/shared/constants.mjs";
 import { Board, OfflineBar, RoomGate, rateText, resultText, teamName } from "@/app/components/Shared";
 import { useRoom } from "@/app/lib/party";
@@ -6,7 +7,7 @@ import { useSend } from "@/app/lib/useSend";
 
 export function PlayerScreen({ code }: { code: string }) {
   const { status, online, view, act } = useRoom("player", code);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   const { busy, error, send } = useSend(act);
   if (status !== "ready" || !view) return <RoomGate path="/player" code={code} status={status} />;
 

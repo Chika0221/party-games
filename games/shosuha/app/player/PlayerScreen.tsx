@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Letter, LETTER, Logo, Mark, SIDES } from "@/app/components/Side";
 import { useSecondsLeft } from "@/app/lib/browser";
@@ -60,7 +61,7 @@ function Message({ title, className, children }: { title: string; className: str
 }
 
 function Join({ disabled, send }: { disabled: boolean; send: Send }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form
       className="join"

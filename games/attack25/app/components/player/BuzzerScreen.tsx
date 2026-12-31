@@ -1,4 +1,5 @@
 import React from "react";
+import { useWaitingText } from "party-kit/client";
 import { FORMATS } from "../../../shared/media.mjs";
 import type { BuzzedPlayer, Format } from "../../../shared/types";
 import { TEAM_CLASSES } from "../../lib/colors";
@@ -17,6 +18,7 @@ interface BuzzerScreenProps {
 }
 
 export function BuzzerScreen({ name, myColor, panelCount, online, lockedOut, format, buzzed, isMine, handleBuzz, leaveGame }: BuzzerScreenProps) {
+  const waiting = useWaitingText();
   const disabled = !online || lockedOut || buzzed !== null;
 
   return (
@@ -39,7 +41,7 @@ export function BuzzerScreen({ name, myColor, panelCount, online, lockedOut, for
 
         <div role="status" className="min-h-14 flex items-center justify-center text-center">
           {!online ? (
-            <p className="text-lg font-bold text-yellow-200">接続が切れました。再接続しています...</p>
+            <p className="text-lg font-bold text-yellow-200">{waiting ?? "接続が切れました。再接続しています..."}</p>
           ) : lockedOut ? (
             <p className="text-lg font-bold text-yellow-200">
               不正解のため、この問題はお休みです。次の問題をお待ちください。

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { authorLabel } from "@/app/components/names";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { Timer } from "@/app/components/Timer";
@@ -33,7 +34,7 @@ export function PlayerScreen({ code }: { code: string }) {
 }
 
 function Join({ disabled, send }: { disabled: boolean; send: Send }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form className="box grid gap-3" onSubmit={(event) => { event.preventDefault(); void send("join", { name }); }}>
       <h1 className="text-2xl">参加する</h1>

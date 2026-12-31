@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { normalizeName } from '../../../shared/rules.ts'
+import { MAX_NAME_LENGTH, normalizeName } from '../../../shared/rules.ts'
 import { errorMessage, joinAsNewParticipant } from '../lib/connection.ts'
+import { rememberedName, rememberName } from '../lib/next.ts'
 import { ErrorText, TextField } from './layout.tsx'
 import { Button } from './ui/button.tsx'
 
 /** 参加するときの名前の入力欄 */
-export function NameForm(props: { code: string; onJoined: (token: string) => void; onRoomLost: () => void }) {
-  const { code, onJoined, onRoomLost } = props
-  const [nameInput, setNameInput] = useState('')
+export function NameForm(props: { code: string; onJoined: (token: string) => void; onRoomLost: () => void; onUnreachable: () => void }) {
+  const { code, onJoined, onRoomLost, onUnreachable } = props
+  const [nameInput, setNameInput] = useState(() => rememberedName(MAX_NAME_LENGTH))
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
 
@@ -20,8 +21,10 @@ export function NameForm(props: { code: string; onJoined: (token: string) => voi
     setSending(true)
     const result = await joinAsNewParticipant(code, name)
     setSending(false)
+    if (!result.ok && result.error === 'unreachable') onUnreachable()
     if (!result.ok) return result.error === 'room_not_found' ? onRoomLost() : setError(errorMessage(result.error))
     if (!result.token) return setError(errorMessage('server_error'))
+    rememberName(name)
     onJoined(result.token)
   }
 

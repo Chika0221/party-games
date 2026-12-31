@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, navigate, type RoomStatus } from "party-kit/client";
+import { Link, navigate, useWaitingText, type RoomStatus } from "party-kit/client";
 import { CODE_LENGTH, normalizeCode } from "party-kit/shared";
 
 /** 部屋コードを入れて、指定の画面へ移る。 */
@@ -34,12 +34,13 @@ export function CodeForm({ path, label }: { path: string; label: string }) {
 /** 部屋に入れるまでの案内。どの状態でも、次にできることを出す。 */
 export function RoomGate({ path, code, status }: { path: string; code: string; status: RoomStatus }) {
   const missing = !code || status === "not_found";
+  const waiting = useWaitingText();
   return (
     <main className="studio min-h-dvh flex items-center justify-center p-4">
       <div className="card grid gap-4">
         <h1 className="text-xl font-black">
           {missing
-            ? code ? "部屋が見つかりません" : "部屋コードを入力してください"
+            ? waiting ?? (code ? "部屋が見つかりません" : "部屋コードを入力してください")
             : status === "not_host" ? "この端末では司会者の操作はできません" : "接続中..."}
         </h1>
         {missing && <CodeForm path={path} label="入る" />}

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { rememberedName } from "party-kit/client";
 import { Check } from "@/app/components/Check";
 import { Countdown } from "@/app/components/Countdown";
 import { Logo } from "@/app/components/Logo";
@@ -12,7 +13,7 @@ import { NAME_MAX } from "@/shared/constants.mjs";
 import type { EventInfo, Me } from "@/shared/types";
 
 function JoinForm({ disabled, error, onSend }: { disabled: boolean; error: string; onSend: (name: string) => void }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form
       className="phone-card"

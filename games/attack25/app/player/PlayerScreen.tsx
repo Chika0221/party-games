@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { BuzzerScreen } from "../components/player/BuzzerScreen";
 import { JoinScreen } from "../components/player/JoinScreen";
 import { RoomGate } from "../components/RoomGate";
 import { useRoom } from "../lib/party";
+import { NAME_MAX } from "../../shared/rules.mjs";
 
 export function PlayerScreen({ code }: { code: string }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   const [notice, setNotice] = useState("");
   const [seated, setSeated] = useState(false);
   const { status, online, view, act } = useRoom("player", code);

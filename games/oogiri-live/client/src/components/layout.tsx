@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useWaitingText } from '../lib/next.ts'
 
 export function Page({ children }: { children: ReactNode }) {
   return <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 py-8">{children}</main>
@@ -45,10 +46,11 @@ export function HomeLink() {
 
 /** つながるまで、または切れている間だけ出す知らせ */
 export function ConnectionBanner({ online }: { online: boolean }) {
+  const waiting = useWaitingText()
   if (online) return null
   return (
     <p role="status" className="fixed inset-x-0 top-0 z-40 bg-human px-4 py-2 text-center font-bold">
-      サーバーにつないでいます…
+      {waiting ?? 'サーバーにつないでいます…'}
     </p>
   )
 }

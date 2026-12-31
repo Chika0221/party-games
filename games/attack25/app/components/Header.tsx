@@ -1,4 +1,5 @@
 import React from "react";
+import { useWaitingText } from "party-kit/client";
 import { FORMATS } from "../../shared/media.mjs";
 import type { AttackPhase, BuzzedPlayer, Format } from "../../shared/types";
 import { TEAM_CLASSES } from "../lib/colors";
@@ -17,6 +18,7 @@ interface HeaderProps {
 }
 
 export function Header({ code, online, buzzed, attackPhase, format, soundButton, enableSound, silent }: HeaderProps) {
+  const waiting = useWaitingText();
   return (
     <div className="stage-header">
       <div>
@@ -24,7 +26,7 @@ export function Header({ code, online, buzzed, attackPhase, format, soundButton,
         <p className="stage-room">部屋 {code}</p>
       </div>
       {!online ? (
-        <div className="stage-status is-idle" role="status">通信が切れました。再接続しています...</div>
+        <div className="stage-status is-idle" role="status">{waiting ?? "通信が切れました。再接続しています..."}</div>
       ) : buzzed ? (
         <div className={`stage-status ${TEAM_CLASSES[buzzed.color]}`}>
           {buzzed.name} {buzzed.correct ? "正解！" : "が解答中！"}

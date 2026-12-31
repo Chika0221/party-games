@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { useRoom } from "@/app/lib/party";
 import { useSend } from "@/app/lib/useSend";
@@ -6,10 +7,10 @@ import { ANSWER_MAX, GAME_TITLE, NAME_MAX } from "@/shared/constants.mjs";
 
 type Send = (type: string, payload?: object) => Promise<boolean>;
 
-function TextForm({ label, button, max, disabled, onSend }: {
-  label: string; button: string; max: number; disabled: boolean; onSend: (text: string) => Promise<boolean>;
+function TextForm({ label, button, max, initial = "", disabled, onSend }: {
+  label: string; button: string; max: number; initial?: string; disabled: boolean; onSend: (text: string) => Promise<boolean>;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   return (
     <form
       className="box grid gap-3"
@@ -59,7 +60,7 @@ export function PlayerScreen({ code }: { code: string }) {
       {!me && (
         <>
           <h1 className="text-3xl">{GAME_TITLE}</h1>
-          <TextForm label="ニックネーム" button="参加する" max={NAME_MAX} disabled={disabled} onSend={(name) => send("join", { name })} />
+          <TextForm label="ニックネーム" button="参加する" max={NAME_MAX} initial={rememberedName(NAME_MAX)} disabled={disabled} onSend={(name) => send("join", { name })} />
         </>
       )}
       {me && phase === "lobby" && <p className="box">参加しました。お題が出るまでお待ちください。</p>}

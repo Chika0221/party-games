@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Reply } from "party-kit/client";
+import { rememberedName, type Reply } from "party-kit/client";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
 import { goalOf, Mark, Prize, roundLabel, twistText, twistTitle } from "@/app/components/Rule";
 import { useSecondsLeft } from "@/app/lib/browser";
@@ -13,7 +13,7 @@ type View = Views["player"];
 type Me = NonNullable<View["me"]>;
 
 function JoinForm({ disabled, onSend }: { disabled: boolean; onSend: (name: string) => Promise<boolean> }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form
       className="sheet"

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { Dab, Forger, GroupBadge, Notice, OUTCOMES, WordText } from "@/app/components/Atelier";
 import { Picture } from "@/app/components/Picture";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
@@ -19,7 +20,7 @@ type Props = { view: View; me: Me; group: GroupCard; round: Round; disabled: boo
 const nameOf = (group: GroupCard, id: string | null | undefined) => group.members.find((m) => m.id === id)?.name ?? "";
 
 function JoinForm({ disabled, send }: { disabled: boolean; send: Send }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form
       className="box"

@@ -13,13 +13,15 @@ import type {
   SessionEndReason,
 } from '../../../shared/protocol.ts'
 import { MAX_NAME_LENGTH, MAX_PARTICIPANTS, MAX_TEXT_LENGTH, MAX_UNUSED_QUESTIONS, MIN_PLAYERS } from '../../../shared/rules.ts'
+import { followParty, isSameGame, registerRoom } from './next.ts'
+import { loadToken } from './tokens.ts'
 import { useWakeLock } from './wakeLock.ts'
 
 type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 export type RequestError = ErrorCode | 'unreachable'
 
 /** 参加したあとに使う操作 */
-type RequestEvent = Exclude<keyof ClientToServerEvents, 'room:create' | 'room:check' | 'room:join'>
+type RequestEvent = Exclude<keyof ClientToServerEvents, 'room:create' | 'room:check' | 'room:move' | 'room:join'>
 type RequestResult<E extends RequestEvent> =
   | Parameters<NonNullable<Parameters<ClientToServerEvents[E]>[1]>>[0]
   | { ok: false; error: RequestError }
@@ -53,7 +55,16 @@ async function requestOnce<T>(send: (socket: AppSocket) => Promise<Result<T>>) {
 }
 
 export const createRoom = () =>
-  requestOnce((socket) => socket.timeout(TIMEOUT_MS).emitWithAck('room:create', {}))
+  requestOnce(async (socket) => {
+    const result = await socket.timeout(TIMEOUT_MS).emitWithAck('room:create', {})
+    const previous = result.ok ? await registerRoom(result.code) : null
+    if (isSameGame(previous)) {
+      // 同じゲームで作り直したときは、前の部屋の通信が切れないので、移るように知らせる
+      const token = loadToken('host', previous.room)
+      if (token) await socket.timeout(TIMEOUT_MS).emitWithAck('room:move', { code: previous.room, token }).catch(() => {})
+    }
+    return result
+  })
 
 /** 名前を聞く前に、部屋があるかを確かめる */
 export const checkRoom = (code: string) =>
@@ -128,6 +139,7 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
     const socket = openSocket()
     socketRef.current = socket
     let closed = false
+    const follower = role === 'host' ? null : followParty(role === 'screen' ? 'projector' : 'player', code)
 
     const end = (reason: SessionEndReason | ErrorCode) => {
       if (closed) return
@@ -135,22 +147,28 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
       socket.close()
       setOnline(false)
       setEnded(reason)
+      if (isRoomLost(reason)) follower?.gone()
     }
 
     socket.on('connect', async () => {
       try {
         const result = await socket.timeout(TIMEOUT_MS).emitWithAck('room:join', { code, role, token })
         if (closed) return
-        if (result.ok) setOnline(true)
-        else end(result.error)
+        if (!result.ok) return end(result.error)
+        setOnline(true)
+        follower?.online()
       } catch {
         // 返事が来ないときは、つなぎ直して参加からやり直す
         if (!closed && socket.connected) socket.disconnect().connect()
       }
     })
     socket.on('disconnect', () => {
-      if (!closed) setOnline(false)
+      if (closed) return
+      setOnline(false)
+      follower?.offline()
     })
+    socket.on('connect_error', () => follower?.offline())
+    socket.on('room:moved', () => follower?.moved())
     socket.on('session:end', end)
     socket.on('room:state', (state) => {
       setRoom(state)
@@ -161,8 +179,18 @@ export function useRoomConnection(input: { code: string; role: Role; token?: str
     socket.on('self:state', setSelf)
     socket.on('host:state', setHost)
 
+    // ブラウザは離れた画面を「戻る」のために残し、通信もつないだままにすることがある。
+    // 司会が離れたことがサーバーに伝わるように、自分で切り、戻ったらつなぎ直す
+    const leave = () => role === 'host' && socket.disconnect()
+    const comeBack = (event: PageTransitionEvent) => role === 'host' && event.persisted && !closed && socket.connect()
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', comeBack)
+
     return () => {
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', comeBack)
       closed = true
+      follower?.stop()
       socket.close()
     }
   }, [code, role, token, attempt])

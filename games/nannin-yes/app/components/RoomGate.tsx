@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, navigate, type RoomStatus } from "party-kit/client";
+import { Link, navigate, useWaitingText, type RoomStatus } from "party-kit/client";
 import { CODE_LENGTH, normalizeCode } from "party-kit/shared";
 import { Logo } from "./Marks";
 
@@ -53,10 +53,11 @@ export function Notice({ title, children }: { title: string; children?: ReactNod
 
 /** 部屋に入れるまでの案内。どの状態でも、次にできることを必ず出す。 */
 export function RoomGate({ path, code, status }: { path: string; code: string; status: RoomStatus }) {
+  const waiting = useWaitingText();
   if (!code || status === "not_found") {
     return (
-      <Notice title={code ? "部屋が見つかりません" : "部屋コードを入力してください"}>
-        {code && (
+      <Notice title={waiting ?? (code ? "部屋が見つかりません" : "部屋コードを入力してください")}>
+        {code && !waiting && (
           <p>
             「{code}」の部屋は終了したか、コードが間違っています。
           </p>
@@ -79,10 +80,11 @@ export function RoomGate({ path, code, status }: { path: string; code: string; s
 }
 
 export function OfflineBar({ online }: { online: boolean }) {
+  const waiting = useWaitingText();
   if (online) return null;
   return (
     <p className="offline" role="status">
-      通信が切れました。再接続しています…
+      {waiting ?? "通信が切れました。再接続しています…"}
     </p>
   );
 }

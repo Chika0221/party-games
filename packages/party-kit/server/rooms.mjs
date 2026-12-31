@@ -339,6 +339,16 @@ export function attachRooms(io, game, { now = Date.now, rooms: restored = [], on
       });
     },
 
+    /** 司会者が同じゲームで部屋を作り直したとき、前の部屋の参加者と大画面に知らせる。
+     * 前の部屋にまだ司会者の画面があれば、続けているかもしれないので知らせない。 */
+    move_room(_socket, { room: code, token }) {
+      const room = findRoom(code);
+      if (!sameToken(room.hostToken, token)) throw new GameError("この端末では司会者の操作はできません", "not_host");
+      const inRoom = [...membersOf(room.code)];
+      if (inRoom.some(([, seat]) => seat.role === "host")) return;
+      for (const [socket] of inRoom) socket.emit("room_moved");
+    },
+
     close_room(socket) {
       const seat = seats.get(socket);
       if (!seat) throw new GameError("部屋に入り直してください", "no_seat");

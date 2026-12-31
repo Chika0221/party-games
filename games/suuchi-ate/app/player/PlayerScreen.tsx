@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rememberedName } from "party-kit/client";
 import { Logo, MeasureTag } from "@/app/components/Marks";
 import { NumberForm } from "@/app/components/NumberForm";
 import { OfflineBar, RoomGate } from "@/app/components/RoomGate";
@@ -14,7 +15,7 @@ type View = Views["player"];
 type Me = NonNullable<View["me"]>;
 
 function JoinForm({ disabled, send }: { disabled: boolean; send: Send }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => rememberedName(NAME_MAX));
   return (
     <form
       className="box grid gap-3"

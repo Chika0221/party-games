@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, navigate, type RoomStatus } from "party-kit/client";
+import { Link, navigate, useWaitingText, type RoomStatus } from "party-kit/client";
 import { CODE_LENGTH, normalizeCode } from "party-kit/shared";
 import { TEAMS } from "@/shared/constants.mjs";
 import type { PublicView, TeamResult } from "@/shared/types";
@@ -69,10 +69,11 @@ export function CodeForm({ path, label }: { path: string; label: string }) {
 
 export function RoomGate({ path, code, status }: { path: string; code: string; status: RoomStatus }) {
   const missing = !code || status === "not_found";
+  const waiting = useWaitingText();
   return (
     <main className="mx-auto grid max-w-md gap-4 p-4 pt-16">
       <h1 className="text-2xl">
-        {missing ? (code ? "部屋が見つかりません" : "部屋コードを入力してください")
+        {missing ? waiting ?? (code ? "部屋が見つかりません" : "部屋コードを入力してください")
           : status === "not_host" ? "この端末では司会者の操作はできません" : "接続中…"}
       </h1>
       {missing && <CodeForm path={path} label="入る" />}
@@ -82,5 +83,8 @@ export function RoomGate({ path, code, status }: { path: string; code: string; s
   );
 }
 
-export const OfflineBar = ({ online }: { online: boolean }) =>
-  online ? null : <p className="offline" role="status">通信が切れました。再接続しています…</p>;
+export function OfflineBar({ online }: { online: boolean }) {
+  const waiting = useWaitingText();
+  if (online) return null;
+  return <p className="offline" role="status">{waiting ?? "通信が切れました。再接続しています…"}</p>;
+}

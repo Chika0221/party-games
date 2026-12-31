@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { BASE_PATH } from "./browser";
+import { followParty, isSameGame, registerRoom, rememberName } from "./next";
 import { readStorage, writeStorage } from "./storage";
 
 const TIMEOUT_MS = 6000;
@@ -27,8 +28,9 @@ async function request<T = object>(socket: Socket | null, event: string, payload
 /**
  * ゲームの画面から使う通信のまとまり。
  * @param name 保存先の名前。同じアドレスで別のゲームを動かしても、合言葉が混ざらないようにする
+ * @param options.keepName 操作 join の name を、次のゲームの名前の欄に入れる。1台で何人も参加するゲームでは false にし、rememberName を自分で呼ぶ
  */
-export function createPartyClient<Views extends Record<Role, object>>(name: string) {
+export function createPartyClient<Views extends Record<Role, object>>(name: string, { keepName = true } = {}) {
   const tokenKey = (role: Role, code: string) => `${name}:${role}:${code}`;
 
   /** 部屋を作り、司会者の合言葉をこの端末に保存する。 */
@@ -43,9 +45,16 @@ export function createPartyClient<Views extends Record<Role, object>>(name: stri
       });
     });
     const reply = await request<{ room: string; token: string }>(socket, "create_room", options);
+    if (reply.ok) {
+      writeStorage(tokenKey("host", reply.room), reply.token);
+      const previous = await registerRoom(reply.room);
+      // 同じゲームで作り直したときは、前の部屋の通信が切れないので、移るように知らせる。
+      if (isSameGame(previous)) {
+        await request(socket, "move_room", { room: previous.room, token: readStorage(tokenKey("host", previous.room)) });
+      }
+    }
     socket.disconnect();
     if (!reply.ok) return reply;
-    writeStorage(tokenKey("host", reply.room), reply.token);
     return { ok: true, room: reply.room };
   }
 
@@ -65,6 +74,11 @@ export function createPartyClient<Views extends Record<Role, object>>(name: stri
       const socket = io({ path: `${BASE_PATH}/socket.io` });
       socketRef.current = socket;
       let retry: ReturnType<typeof setTimeout> | undefined;
+      const follower = role === "host" ? null : followParty(role, code);
+      const lose = () => {
+        setStatus("not_found");
+        follower?.gone();
+      };
 
       async function enter() {
         clearTimeout(retry);
@@ -78,30 +92,52 @@ export function createPartyClient<Views extends Record<Role, object>>(name: stri
           setView(reply.view);
           setStatus("ready");
           setOnline(true);
+          follower?.online();
         } else if (reply.code === "not_host") {
           setStatus("not_host");
         } else if (reply.code === "room_not_found") {
-          setStatus("not_found");
+          lose();
         } else if (socket.connected) {
           retry = setTimeout(enter, RETRY_MS);
         }
       }
 
       socket.on("connect", enter);
-      socket.on("disconnect", () => setOnline(false));
+      socket.on("disconnect", () => {
+        setOnline(false);
+        follower?.offline();
+      });
+      socket.on("connect_error", () => follower?.offline());
       socket.on("state", setView);
       socket.on("notice", (notice: Notice) => handleNotice(notice));
-      socket.on("room_gone", () => setStatus("not_found"));
+      socket.on("room_gone", lose);
+      socket.on("room_moved", () => follower?.moved());
+
+      // ブラウザは離れた画面を「戻る」のために残し、通信もつないだままにすることがある。
+      // 司会者が離れたことがサーバーに伝わるように、自分で切り、戻ったらつなぎ直す。
+      const leave = () => role === "host" && socket.disconnect();
+      const comeBack = (event: PageTransitionEvent) => role === "host" && event.persisted && socket.connect();
+      window.addEventListener("pagehide", leave);
+      window.addEventListener("pageshow", comeBack);
       return () => {
+        window.removeEventListener("pagehide", leave);
+        window.removeEventListener("pageshow", comeBack);
         clearTimeout(retry);
+        follower?.stop();
         socket.disconnect();
       };
     }, [role, code]);
 
     /** その役割の操作を送る。 */
     const act = useCallback(
-      (type: string, payload: object = {}) => request(socketRef.current, "action", { type, payload }),
-      [],
+      async (type: string, payload: object = {}) => {
+        const reply = await request(socketRef.current, "action", { type, payload });
+        if (keepName && role === "player" && type === "join" && reply.ok && "name" in payload && typeof payload.name === "string") {
+          rememberName(payload.name);
+        }
+        return reply;
+      },
+      [role],
     );
 
     /** 部屋を閉じる。司会者だけが使える。見ている全員が「部屋が見つかりません」になる。 */
